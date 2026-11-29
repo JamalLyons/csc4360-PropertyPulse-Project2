@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "1099299338620",
+    "project_id": "property-pulse-csc4360",
+    "storage_bucket": "property-pulse-csc4360.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1099299338620:android:62f0ca810af5d5068eccf9",
+        "android_client_info": {
+          "package_name": "com.example.property_pulse"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1099299338620-s65o8nrf0iegbs314c82qvf64d0r9aeo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCumSI24w-SJg7QnT0X9EKOCnFNW_7qY9w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1099299338620-s65o8nrf0iegbs314c82qvf64d0r9aeo.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1099299338620-r2qgn2chqok9p7hncvm2abqpm2nbfsha.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.propertyPulse"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
