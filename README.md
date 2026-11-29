@@ -1,17 +1,36 @@
-# property_pulse
+# PropertyPulse (CSC 4360 Project 2)
 
-A new Flutter project.
+**PropertyPulse** is a Flutter + Firebase real estate marketplace app built for CSC 4360 (Undergraduate track).
 
-## Getting Started
+## Environment & Setup
 
-This project is a starting point for a Flutter application.
+- **Flutter:** 3.50.0 (channel `stable`)
+- **Dart:** 3.14.0
+- **App directory:** repository root (`csc4360-PropertyPulse-Project2`)
+- **Firebase project:** `property-pulse-csc4360`
+  - Android config: `android/app/google-services.json` (`com.example.property_pulse`)
+  - iOS config: `ios/Runner/GoogleService-Info.plist` (`com.example.propertyPulse`)
+  - FlutterFire options: `lib/firebase_options.dart`
+  - Firestore rules & indexes: `firestore.rules`, `firestore.indexes.json`
 
-A few resources to get you started if this is your first Flutter project:
+## Run & Test Commands
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+To deploy Firestore rules:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+## Week 1 Foundation Status
+
+- Firebase Core, Firebase Auth (Email/Password, Google Sign-In, Password Reset), and Cloud Firestore configured.
+- Firestore schema and draft security rules (`users/{uid}` public profile + `users/{uid}/private/contact` owner-only private contact details, plus draft rules for listings, conversations, and viewings).
+- Material 3 theme (`lib/theme/app_theme.dart`) and auth-gated bottom navigation shell (`lib/app.dart`, `lib/screens/main_shell.dart`).
+- Authenticated Buyer/Seller profiles (`lib/screens/profile_screen.dart`) with owner-only editing and private contact protection.
