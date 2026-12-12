@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/listing.dart';
+import '../models/listing_search.dart';
 import '../models/user_profile.dart';
 import '../models/viewing.dart';
 import '../services/listing_service.dart';
 import '../services/viewing_service.dart';
+import 'comparable_properties_screen.dart';
 import 'listing_form_screen.dart';
 
 /// Read-only listing. Owners can edit, publish, and archive.
@@ -31,10 +33,17 @@ class ListingDetailScreen extends StatelessWidget {
   bool _owns(Listing listing) =>
       role == UserRole.seller && listing.sellerId == currentUserUid;
 
-  Future<void> _setStatus(
-    BuildContext context,
-    ListingStatus status,
-  ) async {
+  String? _attributeLine(Listing listing) {
+    final parts = <String>[
+      if (listing.bedrooms != null) '${listing.bedrooms} bd',
+      if (listing.bathrooms != null) '${listing.bathrooms} ba',
+      if (listing.livingAreaSqft != null) '${listing.livingAreaSqft} sqft',
+    ];
+    if (parts.isEmpty) return null;
+    return parts.join(' · ');
+  }
+
+  Future<void> _setStatus(BuildContext context, ListingStatus status) async {
     try {
       await listingService.setStatus(
         currentUserUid: currentUserUid,
@@ -44,18 +53,18 @@ class ListingDetailScreen extends StatelessWidget {
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Listing marked ${status.label.toLowerCase()}.')),
+        SnackBar(
+          content: Text('Listing marked ${status.label.toLowerCase()}.'),
+        ),
       );
     } on ListingPermissionException catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     } on ListingValidationException catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -127,6 +136,13 @@ class ListingDetailScreen extends StatelessWidget {
                       '${listing.city} · ${listing.propertyType.label} · ${listing.status.label}',
                       style: theme.textTheme.bodyLarge,
                     ),
+                    if (_attributeLine(listing) != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _attributeLine(listing)!,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ],
                     if (listing.amenities.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(
@@ -135,13 +151,38 @@ class ListingDetailScreen extends StatelessWidget {
                         children: [
                           for (final amenity in listing.amenities)
                             Chip(
-                              label: Text(kListingAmenities[amenity] ?? amenity),
+                              label: Text(
+                                kListingAmenities[amenity] ?? amenity,
+                              ),
                             ),
                         ],
                       ),
                     ],
                     const SizedBox(height: 16),
-                    Text(listing.description, style: theme.textTheme.bodyMedium),
+                    Text(
+                      listing.description,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    if (listing.status == ListingStatus.published) ...[
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        key: const Key('rank-comparables'),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => ComparablePropertiesScreen(
+                                subject: listing,
+                                candidateStream: listingService.watchPublished(
+                                  const ListingSearchFilters(),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.leaderboard_outlined),
+                        label: const Text('Rank comparable properties'),
+                      ),
+                    ],
                     if (_owns(listing)) ...[
                       const SizedBox(height: 24),
                       if (listing.status != ListingStatus.published)
@@ -178,7 +219,6 @@ class ListingDetailScreen extends StatelessWidget {
       },
     );
   }
-
 }
 
 class _RequestViewingSection extends StatefulWidget {
@@ -226,9 +266,8 @@ class _RequestViewingSectionState extends State<_RequestViewingSection> {
       );
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Viewing requested.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Viewing requested.')));
     } on ViewingConflictException catch (error) {
       _showError(error.message);
     } on ViewingValidationException catch (error) {
@@ -246,9 +285,8 @@ class _RequestViewingSectionState extends State<_RequestViewingSection> {
       _busy = false;
       _error = message;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -283,9 +321,9 @@ class _RequestViewingSectionState extends State<_RequestViewingSection> {
             onChanged: _busy
                 ? null
                 : (value) => setState(() {
-                      _start = value;
-                      _error = null;
-                    }),
+                    _start = value;
+                    _error = null;
+                  }),
           ),
           const SizedBox(height: 12),
           FilledButton(
