@@ -42,3 +42,9 @@ firebase deploy --only firestore:rules,firestore:indexes,storage
 - Photos upload to Cloud Storage at `listings/{sellerId}/{listingId}/…` with a progress bar. Each image is capped at 5 MB, and a listing holds at most 6. Search cards load only the first photo. The form has a **Force the next upload to fail** switch for the upload-failure demo; the listing is not saved when that upload is rejected.
 - Explore search combines city, inclusive min/max price, property type, and amenities. Firestore ranges only on price and `array-contains` only the first amenity. Further amenities are checked on the device, and the screen says so. A search with no matches explains that the price bounds are inclusive and suggests widening the filters.
 - Price must be from $1 to $100,000,000. Publishing requires at least one image.
+
+## Week 3 Viewing slots
+
+- On a published listing, someone who is not the owner picks a future 30-minute start and requests a viewing. The seller confirms or declines from the Inbox tab. The buyer can cancel a requested or confirmed viewing, and decline or cancel frees that time.
+- Booking is a Firestore transaction. The lock document id is `viewingSlots/{listingId}_{startEpochMillis}`. A second active (`requested` or `confirmed`) booking for the same listing and start is rejected, including two requests that race. The screen says "That time is already booked." Past times and starts that are not on a 30-minute mark are rejected.
+- Both the buyer and the seller get an in-app document at `users/{uid}/notifications/{id}` when a viewing is requested, confirmed, declined, or cancelled. Only the recipient can read it. Rules let the buyer create a request (`buyerId == auth.uid`), the listing seller confirm or decline, and the buyer cancel. `sellerId` cannot change. Saved/compare and seller messaging stay out of this slice.
