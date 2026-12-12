@@ -5,6 +5,7 @@ import '../models/listing_search.dart';
 import '../models/user_profile.dart';
 import '../models/viewing.dart';
 import '../services/listing_service.dart';
+import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'comparable_properties_screen.dart';
 import 'listing_form_screen.dart';
@@ -19,6 +20,7 @@ class ListingDetailScreen extends StatelessWidget {
     required this.listingService,
     this.pickImage,
     this.viewingService,
+    this.savedService,
     this.now,
   });
 
@@ -28,6 +30,7 @@ class ListingDetailScreen extends StatelessWidget {
   final ListingService listingService;
   final PickListingImage? pickImage;
   final ViewingService? viewingService;
+  final SavedService? savedService;
   final DateTime Function()? now;
 
   bool _owns(Listing listing) =>
@@ -79,6 +82,15 @@ class ListingDetailScreen extends StatelessWidget {
           appBar: AppBar(
             title: Text(listing?.title ?? 'Listing'),
             actions: [
+              if (savedService != null &&
+                  listing != null &&
+                  listing.status == ListingStatus.published &&
+                  listing.sellerId != currentUserUid)
+                _SaveButton(
+                  currentUserUid: currentUserUid,
+                  listingId: listing.id,
+                  savedService: savedService!,
+                ),
               if (listing != null && _owns(listing))
                 IconButton(
                   key: const Key('edit-listing'),
@@ -215,6 +227,68 @@ class ListingDetailScreen extends StatelessWidget {
                     ],
                   ],
                 ),
+        );
+      },
+    );
+  }
+}
+
+/// Bookmark toggle backed by `users/{uid}/saved/{listingId}`.
+class _SaveButton extends StatefulWidget {
+  const _SaveButton({
+    required this.currentUserUid,
+    required this.listingId,
+    required this.savedService,
+  });
+
+  final String currentUserUid;
+  final String listingId;
+  final SavedService savedService;
+
+  @override
+  State<_SaveButton> createState() => _SaveButtonState();
+}
+
+class _SaveButtonState extends State<_SaveButton> {
+  late final Stream<bool> _isSaved = widget.savedService.watchIsSaved(
+    widget.currentUserUid,
+    widget.listingId,
+  );
+  bool _busy = false;
+
+  Future<void> _toggle(bool saved) async {
+    setState(() => _busy = true);
+    try {
+      final nowSaved = await widget.savedService.toggle(
+        widget.currentUserUid,
+        widget.listingId,
+        currentlySaved: saved,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(nowSaved ? 'Saved.' : 'Removed from saved.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not update saved. Try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<bool>(
+      stream: _isSaved,
+      builder: (context, snapshot) {
+        final saved = snapshot.data ?? false;
+        return IconButton(
+          key: const Key('save-listing'),
+          tooltip: saved ? 'Remove from saved' : 'Save listing',
+          onPressed: _busy || !snapshot.hasData ? null : () => _toggle(saved),
+          icon: Icon(saved ? Icons.bookmark : Icons.bookmark_outline),
         );
       },
     );
