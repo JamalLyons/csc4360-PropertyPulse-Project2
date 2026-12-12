@@ -78,6 +78,14 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      // Messaging blocks: users/{uid}/blocked/{otherUid}. Only the owner can
+      // write. The blocked user may read the one document naming them, so
+      // their send box can say they can't message this user.
+      match /blocked/{otherUid} {
+        allow read, write: if isOwner(uid);
+        allow get: if isOwner(otherUid);
+      }
+
       // In-app notices for viewing requests. Only the recipient can read.
       // A buyer or seller may create one while they write that viewing.
       match /notifications/{notificationId} {
@@ -106,14 +114,60 @@ service cloud.firestore {
       allow delete: if isSeller() && resource.data.sellerId == request.auth.uid;
     }
 
-    // Week 3 draft: Messaging threads (participants only).
+    function conversationPath(conversationId) {
+      return /databases/$(database)/documents/conversations/$(conversationId);
+    }
+
+    function hasBlocked(uid, otherUid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/blocked/$(otherUid));
+    }
+
+    // True when neither participant has blocked the other.
+    function noBlockBetween(participantIds) {
+      return !hasBlocked(participantIds[0], participantIds[1])
+        && !hasBlocked(participantIds[1], participantIds[0]);
+    }
+
+    function isParticipant(data) {
+      return isSignedIn() && request.auth.uid in data.participantIds;
+    }
+
+    // Messaging: one thread per (listing, buyer), id `${listingId}_${buyerId}`.
+    // Only the two participants can read or update it.
     match /conversations/{conversationId} {
-      allow read, write: if isSignedIn() &&
-        request.auth.uid in resource.data.participantIds;
+      // A missing thread is readable so the buyer can check before creating it.
+      allow get: if isSignedIn() && (resource == null || isParticipant(resource.data));
+      allow list: if isParticipant(resource.data);
+      allow create: if isParticipant(request.resource.data)
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() == 2
+        && request.resource.data.participantIds[0] != request.resource.data.participantIds[1]
+        && request.resource.data.listingId is string
+        && request.resource.data.listingTitle is string;
+      // Participants and listing stay fixed. A new lastMessage is only
+      // allowed while neither side has blocked the other.
+      allow update: if isParticipant(resource.data)
+        && request.resource.data.participantIds == resource.data.participantIds
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['lastMessage', 'lastMessageAt', 'lastReadAt'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessage'])
+          || noBlockBetween(resource.data.participantIds)
+        );
+      allow delete: if false;
 
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() &&
-          request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow read: if isParticipant(get(conversationPath(conversationId)).data);
+        allow create: if isParticipant(get(conversationPath(conversationId)).data)
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.sentAt == request.time
+          && noBlockBetween(get(conversationPath(conversationId)).data.participantIds);
+        allow update, delete: if false;
       }
     }
 
