@@ -9,6 +9,7 @@ import '../services/viewing_service.dart';
 import 'explore_screen.dart';
 import 'listing_form_screen.dart';
 import 'profile_screen.dart';
+import 'saved_screen.dart';
 import 'viewings_screen.dart';
 
 /// Primary bottom-navigation shell for authenticated users.
@@ -61,11 +62,12 @@ class _MainShellState extends State<MainShell> {
         savedService: widget.savedService,
         pickImage: widget.pickListingImage,
       ),
-      _PlaceholderTab(
-        title: 'Saved & Compare',
-        subtitle:
-            'Week 3: Save properties to your shortlist and compare attributes side-by-side.',
-        icon: Icons.bookmark_outline,
+      SavedScreen(
+        currentUserUid: widget.currentUserUid,
+        role: role,
+        savedService: widget.savedService,
+        listingService: widget.listingService,
+        viewingService: widget.viewingService,
       ),
       ViewingsScreen(
         currentUserUid: widget.currentUserUid,
@@ -112,52 +114,6 @@ class _MainShellState extends State<MainShell> {
             label: 'Profile',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 48, color: theme.colorScheme.primary),
-                  const SizedBox(height: 12),
-                  Text(title, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
