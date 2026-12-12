@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/listing.dart';
 import '../models/user_profile.dart';
+import '../models/viewing.dart';
 import '../services/listing_service.dart';
+import '../services/viewing_service.dart';
 import 'listing_form_screen.dart';
 
 /// Read-only listing. Owners can edit, publish, and archive.
@@ -14,6 +16,8 @@ class ListingDetailScreen extends StatelessWidget {
     required this.role,
     required this.listingService,
     this.pickImage,
+    this.viewingService,
+    this.now,
   });
 
   final String listingId;
@@ -21,6 +25,8 @@ class ListingDetailScreen extends StatelessWidget {
   final UserRole role;
   final ListingService listingService;
   final PickListingImage? pickImage;
+  final ViewingService? viewingService;
+  final DateTime Function()? now;
 
   bool _owns(Listing listing) =>
       role == UserRole.seller && listing.sellerId == currentUserUid;
@@ -155,6 +161,17 @@ class ListingDetailScreen extends StatelessWidget {
                         ),
                       ],
                     ],
+                    if (viewingService != null &&
+                        listing.status == ListingStatus.published &&
+                        listing.sellerId != currentUserUid) ...[
+                      const SizedBox(height: 24),
+                      _RequestViewingSection(
+                        listing: listing,
+                        currentUserUid: currentUserUid,
+                        viewingService: viewingService!,
+                        now: now ?? DateTime.now,
+                      ),
+                    ],
                   ],
                 ),
         );
@@ -162,4 +179,132 @@ class ListingDetailScreen extends StatelessWidget {
     );
   }
 
+}
+
+class _RequestViewingSection extends StatefulWidget {
+  const _RequestViewingSection({
+    required this.listing,
+    required this.currentUserUid,
+    required this.viewingService,
+    required this.now,
+  });
+
+  final Listing listing;
+  final String currentUserUid;
+  final ViewingService viewingService;
+  final DateTime Function() now;
+
+  @override
+  State<_RequestViewingSection> createState() => _RequestViewingSectionState();
+}
+
+class _RequestViewingSectionState extends State<_RequestViewingSection> {
+  late final List<DateTime> _starts;
+  DateTime? _start;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _starts = upcomingViewingStarts(widget.now());
+    _start = _starts.isEmpty ? null : _starts.first;
+  }
+
+  Future<void> _request() async {
+    final start = _start;
+    if (start == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.viewingService.request(
+        currentUserUid: widget.currentUserUid,
+        listing: widget.listing,
+        start: start,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Viewing requested.')),
+      );
+    } on ViewingConflictException catch (error) {
+      _showError(error.message);
+    } on ViewingValidationException catch (error) {
+      _showError(error.message);
+    } on ViewingPermissionException catch (error) {
+      _showError(error.message);
+    } catch (_) {
+      _showError('Could not book that viewing. Try again.');
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = message;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Request a viewing', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+          'Pick a future 30-minute start. Each time can only be booked once.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_starts.isEmpty)
+          const Text('No upcoming times in the next few days.')
+        else ...[
+          DropdownButtonFormField<DateTime>(
+            key: const Key('viewing-time'),
+            initialValue: _start,
+            decoration: const InputDecoration(labelText: 'Start time'),
+            items: [
+              for (final start in _starts)
+                DropdownMenuItem(
+                  value: start,
+                  child: Text(formatViewingStart(start)),
+                ),
+            ],
+            onChanged: _busy
+                ? null
+                : (value) => setState(() {
+                      _start = value;
+                      _error = null;
+                    }),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('request-viewing'),
+            onPressed: _busy ? null : _request,
+            child: Text(_busy ? 'Requesting…' : 'Request viewing'),
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            key: const Key('viewing-error'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
