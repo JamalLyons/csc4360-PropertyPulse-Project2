@@ -7,6 +7,7 @@ import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
 import 'services/listing_service.dart';
 import 'services/profile_service.dart';
+import 'services/saved_service.dart';
 import 'services/viewing_service.dart';
 import 'theme/app_theme.dart';
 
@@ -18,6 +19,7 @@ class PropertyPulseApp extends StatelessWidget {
     this.profileService,
     this.listingService,
     this.viewingService,
+    this.savedService,
     this.pickListingImage,
   });
 
@@ -25,6 +27,7 @@ class PropertyPulseApp extends StatelessWidget {
   final ProfileService? profileService;
   final ListingService? listingService;
   final ViewingService? viewingService;
+  final SavedService? savedService;
   final PickListingImage? pickListingImage;
 
   @override
@@ -44,6 +47,7 @@ class PropertyPulseApp extends StatelessWidget {
         profileService: resolvedProfileService,
         listingService: listingService,
         viewingService: viewingService,
+        savedService: savedService,
         pickListingImage: pickListingImage,
       ),
     );
@@ -58,6 +62,7 @@ class AuthGate extends StatelessWidget {
     required this.profileService,
     this.listingService,
     this.viewingService,
+    this.savedService,
     this.pickListingImage,
   });
 
@@ -65,6 +70,7 @@ class AuthGate extends StatelessWidget {
   final ProfileService profileService;
   final ListingService? listingService;
   final ViewingService? viewingService;
+  final SavedService? savedService;
   final PickListingImage? pickListingImage;
 
   @override
@@ -89,6 +95,7 @@ class AuthGate extends StatelessWidget {
           profileService: profileService,
           listingService: listingService ?? ListingService(),
           viewingService: viewingService ?? ViewingService(),
+          savedService: savedService ?? SavedService(),
           pickListingImage: pickListingImage,
         );
       },
