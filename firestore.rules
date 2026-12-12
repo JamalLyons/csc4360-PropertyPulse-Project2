@@ -42,7 +42,13 @@ service cloud.firestore {
         && data.amenities.size() <= 8
         && data.imageUrls is list
         && data.imageUrls.size() <= 6
-        && (data.status != 'published' || data.imageUrls.size() >= 1);
+        && (data.status != 'published' || data.imageUrls.size() >= 1)
+        && (!('bedrooms' in data) || (data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 20))
+        && (!('bathrooms' in data) || (data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 20))
+        && (!('livingAreaSqft' in data) || (data.livingAreaSqft is int && data.livingAreaSqft >= 1 && data.livingAreaSqft <= 100000))
+        && (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90))
+        && (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180))
+        && (('latitude' in data) == ('longitude' in data));
     }
 
     function isValidUserProfile(data) {

@@ -156,6 +156,11 @@ void main() {
     expect(find.text('Title must be at least 3 characters.'), findsOneWidget);
     expect(repository.items, isEmpty);
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('listing-title')),
+      -400,
+      scrollable: formScrollable,
+    );
     await tester.enterText(find.byKey(const Key('listing-title')), 'Midtown condo');
     await tester.enterText(
       find.byKey(const Key('listing-description')),
