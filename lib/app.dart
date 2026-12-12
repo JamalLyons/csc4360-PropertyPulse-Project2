@@ -2,8 +2,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/auth_screen.dart';
+import 'screens/listing_form_screen.dart';
 import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
+import 'services/listing_service.dart';
 import 'services/profile_service.dart';
 import 'theme/app_theme.dart';
 
@@ -13,10 +15,14 @@ class PropertyPulseApp extends StatelessWidget {
     super.key,
     this.authService,
     this.profileService,
+    this.listingService,
+    this.pickListingImage,
   });
 
   final AuthService? authService;
   final ProfileService? profileService;
+  final ListingService? listingService;
+  final PickListingImage? pickListingImage;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +39,8 @@ class PropertyPulseApp extends StatelessWidget {
       home: AuthGate(
         authService: resolvedAuthService,
         profileService: resolvedProfileService,
+        listingService: listingService,
+        pickListingImage: pickListingImage,
       ),
     );
   }
@@ -44,10 +52,14 @@ class AuthGate extends StatelessWidget {
     super.key,
     required this.authService,
     required this.profileService,
+    this.listingService,
+    this.pickListingImage,
   });
 
   final AuthService authService;
   final ProfileService profileService;
+  final ListingService? listingService;
+  final PickListingImage? pickListingImage;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +81,8 @@ class AuthGate extends StatelessWidget {
           currentUserUid: user.uid,
           authService: authService,
           profileService: profileService,
+          listingService: listingService ?? ListingService(),
+          pickListingImage: pickListingImage,
         );
       },
     );

@@ -14,6 +14,37 @@ service cloud.firestore {
       return role in ['buyer', 'seller'];
     }
 
+    function isSeller() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'seller';
+    }
+
+    function isValidListing(data) {
+      return data.sellerId is string
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 80
+        && data.description is string
+        && data.description.size() >= 10
+        && data.description.size() <= 2000
+        && data.price is int
+        && data.price >= 1
+        && data.price <= 100000000
+        && data.city is string
+        && data.city.size() >= 2
+        && data.city.size() <= 60
+        && data.cityKey is string
+        && data.cityKey.size() >= 2
+        && data.cityKey.size() <= 60
+        && data.propertyType in ['house', 'condo', 'townhouse', 'apartment', 'land']
+        && data.status in ['draft', 'published', 'archived']
+        && data.amenities is list
+        && data.amenities.size() <= 8
+        && data.imageUrls is list
+        && data.imageUrls.size() <= 6
+        && (data.status != 'published' || data.imageUrls.size() >= 1);
+    }
+
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'role'])
         && data.uid == request.auth.uid
@@ -42,14 +73,22 @@ service cloud.firestore {
       }
     }
 
-    // Week 2 draft: Property listings (seller-owned).
+    // Listings: published listings are readable by any signed-in user.
+    // Drafts and archives stay with the owner. Writes require the seller role
+    // and the owner id, and the payload has to match the app's validators.
     match /listings/{listingId} {
       allow read: if isSignedIn() && (
         resource.data.status == 'published' ||
         resource.data.sellerId == request.auth.uid
       );
-      allow create: if isSignedIn() && request.resource.data.sellerId == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.sellerId == request.auth.uid;
+      allow create: if isSeller()
+        && request.resource.data.sellerId == request.auth.uid
+        && isValidListing(request.resource.data);
+      allow update: if isSeller()
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId
+        && isValidListing(request.resource.data);
+      allow delete: if isSeller() && resource.data.sellerId == request.auth.uid;
     }
 
     // Week 3 draft: Messaging threads (participants only).
