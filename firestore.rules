@@ -71,6 +71,15 @@ service cloud.firestore {
       match /saved/{listingId} {
         allow read, write: if isOwner(uid);
       }
+
+      // In-app notices for viewing requests. Only the recipient can read.
+      // A buyer or seller may create one while they write that viewing.
+      match /notifications/{notificationId} {
+        allow read: if isOwner(uid);
+        allow create: if isSignedIn()
+          && isValidNotification(uid, request.resource.data);
+        allow update, delete: if false;
+      }
     }
 
     // Listings: published listings are readable by any signed-in user.
@@ -102,17 +111,191 @@ service cloud.firestore {
       }
     }
 
-    // Week 3 draft: Atomic viewing-slot bookings (buyer or seller).
+    function viewingPath(viewingId) {
+      return /databases/$(database)/documents/viewings/$(viewingId);
+    }
+
+    function slotPath(slotId) {
+      return /databases/$(database)/documents/viewingSlots/$(slotId);
+    }
+
+    function listingPath(listingId) {
+      return /databases/$(database)/documents/listings/$(listingId);
+    }
+
+    function slotKey(listingId, startMillis) {
+      return listingId + '_' + string(startMillis);
+    }
+
+    function isFutureHalfHour(start) {
+      return start is timestamp
+        && start > request.time
+        && int(start.toMillis()) % 1800000 == 0;
+    }
+
+    function viewingAfter(viewingId) {
+      return getAfter(viewingPath(viewingId)).data;
+    }
+
+    function slotFor(data) {
+      return slotPath(slotKey(data.listingId, int(data.start.toMillis())));
+    }
+
+    function isValidViewingCreate(viewingId, data) {
+      return data.keys().hasAll([
+          'buyerId', 'sellerId', 'listingId', 'listingTitle',
+          'start', 'durationMinutes', 'status'
+        ])
+        && data.keys().hasOnly([
+          'buyerId', 'sellerId', 'listingId', 'listingTitle',
+          'start', 'durationMinutes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.buyerId == request.auth.uid
+        && data.sellerId is string
+        && data.sellerId.size() > 0
+        && data.sellerId != data.buyerId
+        && data.listingId is string
+        && data.listingId.size() > 0
+        && data.listingTitle is string
+        && data.listingTitle.size() >= 3
+        && data.listingTitle.size() <= 80
+        && data.durationMinutes is int
+        && data.durationMinutes == 30
+        && data.status == 'requested'
+        && isFutureHalfHour(data.start)
+        && exists(listingPath(data.listingId))
+        && get(listingPath(data.listingId)).data.status == 'published'
+        && get(listingPath(data.listingId)).data.sellerId == data.sellerId
+        && existsAfter(slotFor(data))
+        && getAfter(slotFor(data)).data.viewingId == viewingId
+        && getAfter(slotFor(data)).data.listingId == data.listingId
+        && getAfter(slotFor(data)).data.buyerId == data.buyerId
+        && getAfter(slotFor(data)).data.sellerId == data.sellerId
+        && getAfter(slotFor(data)).data.startEpochMillis == int(data.start.toMillis());
+    }
+
+    function viewingPartiesUnchanged() {
+      return request.resource.data.buyerId == resource.data.buyerId
+        && request.resource.data.sellerId == resource.data.sellerId
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.listingTitle == resource.data.listingTitle
+        && request.resource.data.start == resource.data.start
+        && request.resource.data.durationMinutes == resource.data.durationMinutes;
+    }
+
+    function isSellerConfirm() {
+      return request.auth.uid == resource.data.sellerId
+        && resource.data.status == 'requested'
+        && request.resource.data.status == 'confirmed'
+        && exists(slotFor(resource.data));
+    }
+
+    function isSellerDecline() {
+      return request.auth.uid == resource.data.sellerId
+        && resource.data.status == 'requested'
+        && request.resource.data.status == 'declined'
+        && exists(slotFor(resource.data))
+        && !existsAfter(slotFor(resource.data));
+    }
+
+    function isBuyerCancel() {
+      return request.auth.uid == resource.data.buyerId
+        && resource.data.status in ['requested', 'confirmed']
+        && request.resource.data.status == 'cancelled'
+        && exists(slotFor(resource.data))
+        && !existsAfter(slotFor(resource.data));
+    }
+
+    function isValidSlotCreate(slotId, data) {
+      return data.keys().hasOnly([
+          'listingId', 'startEpochMillis', 'viewingId', 'buyerId', 'sellerId'
+        ])
+        && data.listingId is string
+        && data.startEpochMillis is int
+        && data.viewingId is string
+        && data.buyerId == request.auth.uid
+        && data.sellerId is string
+        && data.sellerId != data.buyerId
+        && slotId == slotKey(data.listingId, data.startEpochMillis)
+        && existsAfter(viewingPath(data.viewingId))
+        && viewingAfter(data.viewingId).status == 'requested'
+        && viewingAfter(data.viewingId).buyerId == data.buyerId
+        && viewingAfter(data.viewingId).sellerId == data.sellerId
+        && viewingAfter(data.viewingId).listingId == data.listingId
+        && viewingAfter(data.viewingId).durationMinutes == 30
+        && int(viewingAfter(data.viewingId).start.toMillis()) == data.startEpochMillis;
+    }
+
+    function isValidSlotDelete() {
+      return resource.data.viewingId is string
+        && existsAfter(viewingPath(resource.data.viewingId))
+        && viewingAfter(resource.data.viewingId).listingId == resource.data.listingId
+        && int(viewingAfter(resource.data.viewingId).start.toMillis()) == resource.data.startEpochMillis
+        && (
+          (
+            request.auth.uid == resource.data.sellerId
+            && viewingAfter(resource.data.viewingId).status == 'declined'
+            && viewingAfter(resource.data.viewingId).sellerId == resource.data.sellerId
+          ) || (
+            request.auth.uid == resource.data.buyerId
+            && viewingAfter(resource.data.viewingId).status == 'cancelled'
+            && viewingAfter(resource.data.viewingId).buyerId == resource.data.buyerId
+          )
+        );
+    }
+
+    function isValidNotification(uid, data) {
+      return data.keys().hasAll([
+          'recipientId', 'viewingId', 'listingId', 'type', 'message'
+        ])
+        && data.keys().hasOnly([
+          'recipientId', 'viewingId', 'listingId', 'type', 'message', 'createdAt'
+        ])
+        && data.recipientId == uid
+        && data.viewingId is string
+        && data.listingId is string
+        && data.type in ['requested', 'confirmed', 'declined', 'cancelled']
+        && data.message is string
+        && data.message.size() > 0
+        && data.message.size() <= 300
+        && existsAfter(viewingPath(data.viewingId))
+        && viewingAfter(data.viewingId).listingId == data.listingId
+        && viewingAfter(data.viewingId).status == data.type
+        && (
+          viewingAfter(data.viewingId).buyerId == uid
+          || viewingAfter(data.viewingId).sellerId == uid
+        )
+        && (
+          request.auth.uid == viewingAfter(data.viewingId).buyerId
+          || request.auth.uid == viewingAfter(data.viewingId).sellerId
+        );
+    }
+
+    // Viewings: the buyer creates a request. The listing seller confirms or
+    // declines. The buyer cancels. sellerId cannot change. An active booking
+    // also writes viewingSlots/{listingId}_{startEpochMillis} in the same
+    // transaction; creating a slot that already exists is denied.
     match /viewings/{viewingId} {
       allow read: if isSignedIn() && (
         resource.data.buyerId == request.auth.uid ||
         resource.data.sellerId == request.auth.uid
       );
-      allow create: if isSignedIn() && request.resource.data.buyerId == request.auth.uid;
-      allow update: if isSignedIn() && (
+      allow create: if isSignedIn() && isValidViewingCreate(viewingId, request.resource.data);
+      allow update: if isSignedIn()
+        && viewingPartiesUnchanged()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (isSellerConfirm() || isSellerDecline() || isBuyerCancel());
+      allow delete: if false;
+    }
+
+    match /viewingSlots/{slotId} {
+      allow read: if isSignedIn() && (
         resource.data.buyerId == request.auth.uid ||
         resource.data.sellerId == request.auth.uid
       );
+      allow create: if isSignedIn() && isValidSlotCreate(slotId, request.resource.data);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidSlotDelete();
     }
   }
 }

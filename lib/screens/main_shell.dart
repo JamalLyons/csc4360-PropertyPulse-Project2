@@ -4,9 +4,11 @@ import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/listing_service.dart';
 import '../services/profile_service.dart';
+import '../services/viewing_service.dart';
 import 'explore_screen.dart';
 import 'listing_form_screen.dart';
 import 'profile_screen.dart';
+import 'viewings_screen.dart';
 
 /// Primary bottom-navigation shell for authenticated users.
 class MainShell extends StatefulWidget {
@@ -16,6 +18,7 @@ class MainShell extends StatefulWidget {
     required this.authService,
     required this.profileService,
     required this.listingService,
+    required this.viewingService,
     this.pickListingImage,
     this.initialIndex = 0,
   });
@@ -24,6 +27,7 @@ class MainShell extends StatefulWidget {
   final AuthService authService;
   final ProfileService profileService;
   final ListingService listingService;
+  final ViewingService viewingService;
   final PickListingImage? pickListingImage;
   final int initialIndex;
 
@@ -50,6 +54,7 @@ class _MainShellState extends State<MainShell> {
         currentUserUid: widget.currentUserUid,
         role: role,
         listingService: widget.listingService,
+        viewingService: widget.viewingService,
         pickImage: widget.pickListingImage,
       ),
       _PlaceholderTab(
@@ -58,11 +63,10 @@ class _MainShellState extends State<MainShell> {
             'Week 3: Save properties to your shortlist and compare attributes side-by-side.',
         icon: Icons.bookmark_outline,
       ),
-      _PlaceholderTab(
-        title: 'Inbox & Viewings',
-        subtitle:
-            'Week 3: Message sellers and book viewing slots without double-booking.',
-        icon: Icons.chat_bubble_outline,
+      ViewingsScreen(
+        currentUserUid: widget.currentUserUid,
+        role: role,
+        viewingService: widget.viewingService,
       ),
       ProfileScreen(
         profileUid: widget.currentUserUid,

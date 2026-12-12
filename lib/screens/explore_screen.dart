@@ -4,6 +4,7 @@ import '../models/listing.dart';
 import '../models/listing_search.dart';
 import '../models/user_profile.dart';
 import '../services/listing_service.dart';
+import '../services/viewing_service.dart';
 import 'listing_detail_screen.dart';
 import 'listing_form_screen.dart';
 
@@ -14,12 +15,14 @@ class ExploreScreen extends StatefulWidget {
     required this.currentUserUid,
     required this.role,
     required this.listingService,
+    this.viewingService,
     this.pickImage,
   });
 
   final String currentUserUid;
   final UserRole? role;
   final ListingService listingService;
+  final ViewingService? viewingService;
   final PickListingImage? pickImage;
 
   bool get isSeller => role == UserRole.seller;
@@ -230,6 +233,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   currentUserUid: widget.currentUserUid,
                                   role: widget.role ?? UserRole.buyer,
                                   listingService: widget.listingService,
+                                  viewingService: widget.viewingService,
                                   pickImage: widget.pickImage,
                                 ),
                               ),
