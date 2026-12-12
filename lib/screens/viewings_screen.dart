@@ -35,6 +35,8 @@ class ViewingsScreen extends StatelessWidget {
       _showError(context, error.message);
     } on ViewingConflictException catch (error) {
       _showError(context, error.message);
+    } catch (_) {
+      _showError(context, 'Could not update that viewing. Try again.');
     }
   }
 
@@ -186,7 +188,11 @@ class _ViewingCard extends StatelessWidget {
               OutlinedButton(
                 key: Key('cancel-viewing-${viewing.id}'),
                 onPressed: onCancel,
-                child: const Text('Cancel request'),
+                child: Text(
+                  viewing.status == ViewingStatus.confirmed
+                      ? 'Cancel viewing'
+                      : 'Cancel request',
+                ),
               ),
             ],
           ],

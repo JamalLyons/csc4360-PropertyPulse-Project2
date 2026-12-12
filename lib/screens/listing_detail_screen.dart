@@ -235,6 +235,8 @@ class _RequestViewingSectionState extends State<_RequestViewingSection> {
       _showError(error.message);
     } on ViewingPermissionException catch (error) {
       _showError(error.message);
+    } catch (_) {
+      _showError('Could not book that viewing. Try again.');
     }
   }
 
