@@ -11,10 +11,10 @@ enum ListingStatus {
   archived;
 
   String get label => switch (this) {
-        ListingStatus.draft => 'Draft',
-        ListingStatus.published => 'Published',
-        ListingStatus.archived => 'Archived',
-      };
+    ListingStatus.draft => 'Draft',
+    ListingStatus.published => 'Published',
+    ListingStatus.archived => 'Archived',
+  };
 
   static ListingStatus fromString(String? value) {
     return switch (value) {
@@ -34,12 +34,12 @@ enum PropertyType {
   land;
 
   String get label => switch (this) {
-        PropertyType.house => 'House',
-        PropertyType.condo => 'Condo',
-        PropertyType.townhouse => 'Townhouse',
-        PropertyType.apartment => 'Apartment',
-        PropertyType.land => 'Land',
-      };
+    PropertyType.house => 'House',
+    PropertyType.condo => 'Condo',
+    PropertyType.townhouse => 'Townhouse',
+    PropertyType.apartment => 'Apartment',
+    PropertyType.land => 'Land',
+  };
 
   static PropertyType? fromString(String? value) {
     for (final type in PropertyType.values) {
@@ -67,6 +67,9 @@ abstract final class ListingLimits {
   static const int maxImages = 6;
   static const int maxImageBytes = 5 * 1024 * 1024;
   static const int maxAmenities = 8;
+  static const int maxBedrooms = 20;
+  static const int maxBathrooms = 20;
+  static const int maxLivingAreaSqft = 100000;
 }
 
 /// A byte payload waiting to be uploaded to Cloud Storage.
@@ -158,6 +161,11 @@ class Listing {
     required this.amenities,
     required this.status,
     required this.imageUrls,
+    this.bedrooms,
+    this.bathrooms,
+    this.livingAreaSqft,
+    this.latitude,
+    this.longitude,
     this.createdAt,
     this.updatedAt,
   });
@@ -173,6 +181,11 @@ class Listing {
   final List<String> amenities;
   final ListingStatus status;
   final List<String> imageUrls;
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? livingAreaSqft;
+  final double? latitude;
+  final double? longitude;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -200,6 +213,11 @@ class Listing {
         for (final url in (map['imageUrls'] as List?) ?? const [])
           if (url is String) url,
       ],
+      bedrooms: _optionalInt(map['bedrooms']),
+      bathrooms: _optionalInt(map['bathrooms']),
+      livingAreaSqft: _optionalInt(map['livingAreaSqft']),
+      latitude: _optionalDouble(map['latitude']),
+      longitude: _optionalDouble(map['longitude']),
       createdAt: _parseTimestamp(map['createdAt']),
       updatedAt: _parseTimestamp(map['updatedAt']),
     );
@@ -217,6 +235,11 @@ class Listing {
       'amenities': amenities,
       'status': status.name,
       'imageUrls': imageUrls,
+      if (bedrooms != null) 'bedrooms': bedrooms,
+      if (bathrooms != null) 'bathrooms': bathrooms,
+      if (livingAreaSqft != null) 'livingAreaSqft': livingAreaSqft,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
     };
   }
 
@@ -231,6 +254,11 @@ class Listing {
     List<String>? amenities,
     ListingStatus? status,
     List<String>? imageUrls,
+    int? bedrooms,
+    int? bathrooms,
+    int? livingAreaSqft,
+    double? latitude,
+    double? longitude,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -247,6 +275,11 @@ class Listing {
       amenities: amenities ?? this.amenities,
       status: status ?? this.status,
       imageUrls: imageUrls ?? this.imageUrls,
+      bedrooms: bedrooms ?? this.bedrooms,
+      bathrooms: bathrooms ?? this.bathrooms,
+      livingAreaSqft: livingAreaSqft ?? this.livingAreaSqft,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -255,6 +288,17 @@ class Listing {
   static DateTime? _parseTimestamp(dynamic value) {
     if (value is Timestamp) return value.toDate();
     if (value is DateTime) return value;
+    return null;
+  }
+
+  static int? _optionalInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return null;
+  }
+
+  static double? _optionalDouble(dynamic value) {
+    if (value is num) return value.toDouble();
     return null;
   }
 }
@@ -332,9 +376,44 @@ abstract final class ListingValidators {
       errors.add('Each amenity can be selected only once.');
     }
 
+    if (listing.bedrooms != null &&
+        (listing.bedrooms! < 0 ||
+            listing.bedrooms! > ListingLimits.maxBedrooms)) {
+      errors.add(
+        'Bedrooms must be a whole number from 0 to ${ListingLimits.maxBedrooms}.',
+      );
+    }
+    if (listing.bathrooms != null &&
+        (listing.bathrooms! < 0 ||
+            listing.bathrooms! > ListingLimits.maxBathrooms)) {
+      errors.add(
+        'Bathrooms must be a whole number from 0 to ${ListingLimits.maxBathrooms}.',
+      );
+    }
+    if (listing.livingAreaSqft != null &&
+        (listing.livingAreaSqft! < 1 ||
+            listing.livingAreaSqft! > ListingLimits.maxLivingAreaSqft)) {
+      errors.add(
+        'Living area must be from 1 to ${ListingLimits.maxLivingAreaSqft} square feet.',
+      );
+    }
+    if (listing.latitude != null &&
+        (listing.latitude! < -90 || listing.latitude! > 90)) {
+      errors.add('Latitude must be from -90 to 90.');
+    }
+    if (listing.longitude != null &&
+        (listing.longitude! < -180 || listing.longitude! > 180)) {
+      errors.add('Longitude must be from -180 to 180.');
+    }
+    if ((listing.latitude == null) != (listing.longitude == null)) {
+      errors.add('Enter both latitude and longitude, or leave both blank.');
+    }
+
     final imageCount = listing.imageUrls.length + pendingImageCount;
     if (imageCount > ListingLimits.maxImages) {
-      errors.add('A listing can have at most ${ListingLimits.maxImages} images.');
+      errors.add(
+        'A listing can have at most ${ListingLimits.maxImages} images.',
+      );
     }
     if (publishing && imageCount < 1) {
       errors.add('Publish requires at least one image.');
