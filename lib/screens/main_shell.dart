@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/user_profile.dart';
 import '../services/auth_service.dart';
+import '../services/listing_service.dart';
 import '../services/profile_service.dart';
+import 'explore_screen.dart';
+import 'listing_form_screen.dart';
 import 'profile_screen.dart';
 
 /// Primary bottom-navigation shell for authenticated users.
@@ -11,12 +15,16 @@ class MainShell extends StatefulWidget {
     required this.currentUserUid,
     required this.authService,
     required this.profileService,
+    required this.listingService,
+    this.pickListingImage,
     this.initialIndex = 0,
   });
 
   final String currentUserUid;
   final AuthService authService;
   final ProfileService profileService;
+  final ListingService listingService;
+  final PickListingImage? pickListingImage;
   final int initialIndex;
 
   @override
@@ -28,12 +36,21 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<UserProfile?>(
+      stream: widget.profileService.watchProfile(widget.currentUserUid),
+      builder: (context, profileSnapshot) {
+        return _buildShell(profileSnapshot.data?.role);
+      },
+    );
+  }
+
+  Widget _buildShell(UserRole? role) {
     final destinations = [
-      _PlaceholderTab(
-        title: 'Explore Listings',
-        subtitle:
-            'Week 2: Create/manage seller listings with images and multi-filter search.',
-        icon: Icons.explore_outlined,
+      ExploreScreen(
+        currentUserUid: widget.currentUserUid,
+        role: role,
+        listingService: widget.listingService,
+        pickImage: widget.pickListingImage,
       ),
       _PlaceholderTab(
         title: 'Saved & Compare',
