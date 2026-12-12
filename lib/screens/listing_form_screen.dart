@@ -33,6 +33,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   late final TextEditingController _descriptionController;
   late final TextEditingController _priceController;
   late final TextEditingController _cityController;
+  late final TextEditingController _bedroomsController;
+  late final TextEditingController _bathroomsController;
+  late final TextEditingController _livingAreaController;
+  late final TextEditingController _latitudeController;
+  late final TextEditingController _longitudeController;
   late PropertyType _type;
   late List<String> _amenities;
   late List<String> _existingUrls;
@@ -48,12 +53,28 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     super.initState();
     final existing = widget.existing;
     _titleController = TextEditingController(text: existing?.title ?? '');
-    _descriptionController =
-        TextEditingController(text: existing?.description ?? '');
+    _descriptionController = TextEditingController(
+      text: existing?.description ?? '',
+    );
     _priceController = TextEditingController(
       text: existing == null ? '' : existing.price.toString(),
     );
     _cityController = TextEditingController(text: existing?.city ?? '');
+    _bedroomsController = TextEditingController(
+      text: existing?.bedrooms?.toString() ?? '',
+    );
+    _bathroomsController = TextEditingController(
+      text: existing?.bathrooms?.toString() ?? '',
+    );
+    _livingAreaController = TextEditingController(
+      text: existing?.livingAreaSqft?.toString() ?? '',
+    );
+    _latitudeController = TextEditingController(
+      text: existing?.latitude?.toString() ?? '',
+    );
+    _longitudeController = TextEditingController(
+      text: existing?.longitude?.toString() ?? '',
+    );
     _type = existing?.propertyType ?? PropertyType.house;
     _amenities = [...?existing?.amenities];
     _existingUrls = [...?existing?.imageUrls];
@@ -65,7 +86,50 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _descriptionController.dispose();
     _priceController.dispose();
     _cityController.dispose();
+    _bedroomsController.dispose();
+    _bathroomsController.dispose();
+    _livingAreaController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     super.dispose();
+  }
+
+  int? _wholeOrNull(TextEditingController controller) {
+    final text = controller.text.trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text);
+  }
+
+  double? _decimalOrNull(TextEditingController controller) {
+    final text = controller.text.trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(text);
+  }
+
+  List<String> _inputErrors() {
+    final errors = <String>[];
+    void whole(TextEditingController controller, String label) {
+      final text = controller.text.trim();
+      if (text.isEmpty) return;
+      if (int.tryParse(text) == null) {
+        errors.add('$label must be a whole number.');
+      }
+    }
+
+    void decimal(TextEditingController controller, String label) {
+      final text = controller.text.trim();
+      if (text.isEmpty) return;
+      if (double.tryParse(text) == null) {
+        errors.add('$label must be a number.');
+      }
+    }
+
+    whole(_bedroomsController, 'Bedrooms');
+    whole(_bathroomsController, 'Bathrooms');
+    whole(_livingAreaController, 'Living area');
+    decimal(_latitudeController, 'Latitude');
+    decimal(_longitudeController, 'Longitude');
+    return errors;
   }
 
   Listing _draft(ListingStatus status) {
@@ -82,6 +146,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       amenities: List<String>.from(_amenities),
       status: status,
       imageUrls: List<String>.from(_existingUrls),
+      bedrooms: _wholeOrNull(_bedroomsController),
+      bathrooms: _wholeOrNull(_bathroomsController),
+      livingAreaSqft: _wholeOrNull(_livingAreaController),
+      latitude: _decimalOrNull(_latitudeController),
+      longitude: _decimalOrNull(_longitudeController),
       createdAt: widget.existing?.createdAt,
     );
   }
@@ -118,11 +187,14 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
 
   Future<void> _save(ListingStatus status) async {
     final draft = _draft(status);
-    final errors = ListingValidators.validate(
-      draft,
-      publishing: status == ListingStatus.published,
-      pendingImageCount: _newImages.length,
-    );
+    final errors = [
+      ..._inputErrors(),
+      ...ListingValidators.validate(
+        draft,
+        publishing: status == ListingStatus.published,
+        pendingImageCount: _newImages.length,
+      ),
+    ];
     if (errors.isNotEmpty) {
       setState(() => _errors = errors);
       return;
@@ -172,8 +244,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final editingPublished =
-        widget.existing?.status == ListingStatus.published;
+    final editingPublished = widget.existing?.status == ListingStatus.published;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.existing == null ? 'New listing' : 'Edit listing'),
@@ -211,6 +282,69 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
             controller: _cityController,
             decoration: const InputDecoration(labelText: 'City'),
             textCapitalization: TextCapitalization.words,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Optional. Leave a field blank when you do not know it. Comparable ranking skips blank attributes.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('listing-bedrooms'),
+            controller: _bedroomsController,
+            decoration: const InputDecoration(
+              labelText: 'Bedrooms',
+              helperText: 'Whole number from 0 to 20.',
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('listing-bathrooms'),
+            controller: _bathroomsController,
+            decoration: const InputDecoration(
+              labelText: 'Bathrooms',
+              helperText: 'Whole number from 0 to 20.',
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('listing-living-area'),
+            controller: _livingAreaController,
+            decoration: const InputDecoration(
+              labelText: 'Living area (sqft)',
+              helperText: 'From 1 to 100,000.',
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('listing-latitude'),
+            controller: _latitudeController,
+            decoration: const InputDecoration(
+              labelText: 'Latitude',
+              helperText: 'From -90 to 90. Required if longitude is set.',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('listing-longitude'),
+            controller: _longitudeController,
+            decoration: const InputDecoration(
+              labelText: 'Longitude',
+              helperText: 'From -180 to 180. Required if latitude is set.',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
           ),
           const SizedBox(height: 16),
           Text('Property type', style: theme.textTheme.titleSmall),
@@ -364,4 +498,3 @@ class _PhotoTile extends StatelessWidget {
     );
   }
 }
-
