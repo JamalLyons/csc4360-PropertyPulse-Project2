@@ -7,6 +7,7 @@ import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
 import 'services/listing_service.dart';
 import 'services/profile_service.dart';
+import 'services/viewing_service.dart';
 import 'theme/app_theme.dart';
 
 /// Root widget for PropertyPulse.
@@ -16,12 +17,14 @@ class PropertyPulseApp extends StatelessWidget {
     this.authService,
     this.profileService,
     this.listingService,
+    this.viewingService,
     this.pickListingImage,
   });
 
   final AuthService? authService;
   final ProfileService? profileService;
   final ListingService? listingService;
+  final ViewingService? viewingService;
   final PickListingImage? pickListingImage;
 
   @override
@@ -40,6 +43,7 @@ class PropertyPulseApp extends StatelessWidget {
         authService: resolvedAuthService,
         profileService: resolvedProfileService,
         listingService: listingService,
+        viewingService: viewingService,
         pickListingImage: pickListingImage,
       ),
     );
@@ -53,12 +57,14 @@ class AuthGate extends StatelessWidget {
     required this.authService,
     required this.profileService,
     this.listingService,
+    this.viewingService,
     this.pickListingImage,
   });
 
   final AuthService authService;
   final ProfileService profileService;
   final ListingService? listingService;
+  final ViewingService? viewingService;
   final PickListingImage? pickListingImage;
 
   @override
@@ -82,6 +88,7 @@ class AuthGate extends StatelessWidget {
           authService: authService,
           profileService: profileService,
           listingService: listingService ?? ListingService(),
+          viewingService: viewingService ?? ViewingService(),
           pickListingImage: pickListingImage,
         );
       },
