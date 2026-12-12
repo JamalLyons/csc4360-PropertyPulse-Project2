@@ -4,6 +4,7 @@ import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/listing_service.dart';
 import '../services/profile_service.dart';
+import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'explore_screen.dart';
 import 'listing_form_screen.dart';
@@ -19,6 +20,7 @@ class MainShell extends StatefulWidget {
     required this.profileService,
     required this.listingService,
     required this.viewingService,
+    required this.savedService,
     this.pickListingImage,
     this.initialIndex = 0,
   });
@@ -28,6 +30,7 @@ class MainShell extends StatefulWidget {
   final ProfileService profileService;
   final ListingService listingService;
   final ViewingService viewingService;
+  final SavedService savedService;
   final PickListingImage? pickListingImage;
   final int initialIndex;
 
@@ -55,6 +58,7 @@ class _MainShellState extends State<MainShell> {
         role: role,
         listingService: widget.listingService,
         viewingService: widget.viewingService,
+        savedService: widget.savedService,
         pickImage: widget.pickListingImage,
       ),
       _PlaceholderTab(
