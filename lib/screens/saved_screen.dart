@@ -6,6 +6,7 @@ import '../models/user_profile.dart';
 import '../services/listing_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
+import 'compare_screen.dart';
 import 'listing_detail_screen.dart';
 
 /// Live shortlist from `users/{uid}/saved`.
@@ -33,8 +34,55 @@ class _SavedScreenState extends State<SavedScreen> {
   late final Stream<List<SavedListing>> _saved = widget.savedService.watchSaved(
     widget.currentUserUid,
   );
+  final Set<String> _selected = {};
+  bool _loadingCompare = false;
+
+  void _setSelected(String listingId, bool selected) {
+    if (selected && _selected.length >= kMaxCompareListings) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You can compare up to $kMaxCompareListings listings at a time.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      selected ? _selected.add(listingId) : _selected.remove(listingId);
+    });
+  }
+
+  Future<void> _compare() async {
+    setState(() => _loadingCompare = true);
+    final listings = <Listing>[];
+    for (final id in _selected.toList()) {
+      try {
+        final listing = await widget.listingService.getListing(id);
+        if (isListingAvailable(listing)) listings.add(listing!);
+      } catch (_) {
+        // Hidden by rules: treat as unavailable.
+      }
+    }
+    if (!mounted) return;
+    setState(() => _loadingCompare = false);
+    if (listings.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pick at least 2 available listings to compare.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => CompareScreen(listings: listings),
+      ),
+    );
+  }
 
   Future<void> _remove(String listingId) async {
+    setState(() => _selected.remove(listingId));
     try {
       await widget.savedService.unsave(widget.currentUserUid, listingId);
     } catch (_) {
@@ -71,16 +119,49 @@ class _SavedScreenState extends State<SavedScreen> {
               ),
             );
           }
-          return ListView(
+          final ids = {for (final item in saved) item.listingId};
+          _selected.removeWhere((id) => !ids.contains(id));
+          final count = _selected.length;
+          return Column(
             children: [
-              for (final item in saved)
-                _SavedRow(
-                  key: ValueKey(item.listingId),
-                  listingId: item.listingId,
-                  listingService: widget.listingService,
-                  onOpen: () => _open(item.listingId),
-                  onRemove: () => _remove(item.listingId),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final item in saved)
+                      _SavedRow(
+                        key: ValueKey(item.listingId),
+                        listingId: item.listingId,
+                        listingService: widget.listingService,
+                        selected: _selected.contains(item.listingId),
+                        onSelected: (value) =>
+                            _setSelected(item.listingId, value),
+                        onOpen: () => _open(item.listingId),
+                        onRemove: () => _remove(item.listingId),
+                      ),
+                  ],
                 ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const Key('compare-saved'),
+                      onPressed: count >= 2 && !_loadingCompare
+                          ? _compare
+                          : null,
+                      icon: const Icon(Icons.compare_arrows),
+                      label: Text(
+                        count < 2
+                            ? 'Tick 2 to $kMaxCompareListings to compare'
+                            : 'Compare ($count)',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -113,12 +194,16 @@ class _SavedRow extends StatefulWidget {
     super.key,
     required this.listingId,
     required this.listingService,
+    required this.selected,
+    required this.onSelected,
     required this.onOpen,
     required this.onRemove,
   });
 
   final String listingId;
   final ListingService listingService;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
 
@@ -160,6 +245,11 @@ class _SavedRowState extends State<_SavedRow> {
         }
         return ListTile(
           key: Key('saved-${widget.listingId}'),
+          leading: Checkbox(
+            key: Key('select-saved-${widget.listingId}'),
+            value: widget.selected,
+            onChanged: (value) => widget.onSelected(value ?? false),
+          ),
           title: Text(listing!.title),
           subtitle: Text(
             '${formatListingPrice(listing.price)} · ${listing.city} · ${listing.propertyType.label}',
