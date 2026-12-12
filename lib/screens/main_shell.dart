@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/listing_service.dart';
+import '../services/messaging_service.dart';
 import '../services/profile_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'explore_screen.dart';
 import 'listing_form_screen.dart';
+import 'messages_screen.dart';
 import 'profile_screen.dart';
 import 'saved_screen.dart';
 import 'viewings_screen.dart';
@@ -22,6 +24,7 @@ class MainShell extends StatefulWidget {
     required this.listingService,
     required this.viewingService,
     required this.savedService,
+    required this.messagingService,
     this.pickListingImage,
     this.initialIndex = 0,
   });
@@ -32,6 +35,7 @@ class MainShell extends StatefulWidget {
   final ListingService listingService;
   final ViewingService viewingService;
   final SavedService savedService;
+  final MessagingService messagingService;
   final PickListingImage? pickListingImage;
   final int initialIndex;
 
@@ -60,6 +64,7 @@ class _MainShellState extends State<MainShell> {
         listingService: widget.listingService,
         viewingService: widget.viewingService,
         savedService: widget.savedService,
+        messagingService: widget.messagingService,
         pickImage: widget.pickListingImage,
       ),
       SavedScreen(
@@ -68,11 +73,16 @@ class _MainShellState extends State<MainShell> {
         savedService: widget.savedService,
         listingService: widget.listingService,
         viewingService: widget.viewingService,
+        messagingService: widget.messagingService,
       ),
       ViewingsScreen(
         currentUserUid: widget.currentUserUid,
         role: role,
         viewingService: widget.viewingService,
+      ),
+      MessagesScreen(
+        currentUserUid: widget.currentUserUid,
+        messagingService: widget.messagingService,
       ),
       ProfileScreen(
         profileUid: widget.currentUserUid,
@@ -107,6 +117,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.chat_bubble_outline),
             selectedIcon: Icon(Icons.chat_bubble),
             label: 'Inbox',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.forum_outlined),
+            selectedIcon: Icon(Icons.forum),
+            label: 'Messages',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
