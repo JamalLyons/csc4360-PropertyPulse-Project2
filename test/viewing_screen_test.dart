@@ -114,6 +114,49 @@ void main() {
     expect(find.byKey(const Key('archive-listing')), findsOneWidget);
   });
 
+  testWidgets('a booking failure leaves the request button usable', (tester) async {
+    final listings = MemoryListingRepository();
+    await listings.upsert(_published());
+    final listingService = ListingService(
+      repository: listings,
+      imageUploader: RecordingUploader(),
+    );
+    final viewings = MemoryViewingRepository()
+      ..failNextCreate = Exception('network down');
+
+    await _pump(
+      tester,
+      ListingDetailScreen(
+        listingId: 'listing-1',
+        currentUserUid: 'buyer-1',
+        role: UserRole.buyer,
+        listingService: listingService,
+        viewingService: ViewingService(
+          repository: viewings,
+          now: () => _now,
+        ),
+        now: () => _now,
+      ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('request-viewing')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('request-viewing')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text('Could not book that viewing. Try again.'),
+      findsWidgets,
+    );
+    expect(find.text('Request viewing'), findsOneWidget);
+    expect(viewings.viewings, isEmpty);
+    expect(viewings.slots, isEmpty);
+  });
+
   testWidgets('a seller confirms from the inbox and a buyer can cancel', (tester) async {
     final viewings = MemoryViewingRepository();
     final viewingService = ViewingService(

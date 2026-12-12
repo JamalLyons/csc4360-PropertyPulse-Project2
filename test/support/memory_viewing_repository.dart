@@ -12,6 +12,9 @@ class MemoryViewingRepository implements ViewingRepository {
   var _next = 0;
   Future<void> _queue = Future<void>.value();
 
+  /// When set, the next [createRequest] throws this and writes nothing.
+  Exception? failNextCreate;
+
   void _emit() {
     if (!_changes.isClosed) _changes.add(null);
   }
@@ -59,6 +62,11 @@ class MemoryViewingRepository implements ViewingRepository {
     required List<InAppNotification> notifications,
   }) {
     return _exclusive(() async {
+      final failure = failNextCreate;
+      if (failure != null) {
+        failNextCreate = null;
+        throw failure;
+      }
       final slot = ViewingSlot.forViewing(viewing);
       if (slots.containsKey(slot.id)) {
         throw const ViewingConflictException();
