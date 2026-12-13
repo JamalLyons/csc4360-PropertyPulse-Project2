@@ -73,3 +73,54 @@ firebase deploy --only firestore:rules,firestore:indexes,storage
 - **Rules** (`firestore.rules`). The old draft conversations rule read `resource.data` on create, where it is null, so no thread could be created. Now: create needs `request.auth.uid` in `request.resource.data.participantIds` with exactly 2 different participants. Get, list, and update are for participants only; a missing thread can be read so the buyer can check before creating it. Updates may change only `lastMessage`, `lastMessageAt`, and `lastReadAt`, and a new `lastMessage` needs no block between the two. Messages: create only when the sender is a participant, `senderId == auth.uid`, `text` is a non-empty string of at most 1000, `sentAt` is the request time, and neither `users/{a}/blocked/{b}` nor `users/{b}/blocked/{a}` exists. Messages cannot be updated or deleted. `users/{uid}/blocked/{otherUid}` is written only by its owner; the blocked user may read the one document naming them so their send box can explain why it is off. The inbox query (`participantIds` array-contains, `lastMessageAt` descending) has a composite index in `firestore.indexes.json`.
 - No typing indicators, attachments, or push notifications.
 - Test: `flutter test test/messaging_test.dart` covers send/receive order, empty and too-long messages, the unread dot clearing after opening, blocking, and the seller's own listing, using `test/support/memory_messaging_repository.dart`. The rules compile (`firebase deploy --only firestore:rules --dry-run`) but were not run against the emulator.
+
+## Analytics, Crashlytics & Remote Config
+
+Each product is one small service in `lib/services/` with a no-op base class, so widget and unit tests run without Firebase. `lib/main.dart` installs the Firebase versions after `Firebase.initializeApp`.
+
+### Analytics funnel (`lib/services/analytics_service.dart`)
+
+| Step | Event | Logged when | Parameters |
+|---|---|---|---|
+| 1 | `search_performed` | **Apply filters** on Explore passes validation | `city`, `property_type` (`any` if unset), `amenity_count`, `has_price_filter` (0/1) |
+| 2 | `listing_viewed` | A listing is opened from Explore or Saved | `listing_id`, `source` (`explore`, `my_listings`, `saved`) |
+| 3 | `listing_saved` | The bookmark saves a listing (not on unsave) | `listing_id` |
+| 4 | `viewing_requested` | A viewing request is written | `listing_id` |
+| 5 | `viewing_confirmed` | The seller confirms a viewing | `listing_id` |
+
+`listing_saved`, `viewing_requested`, and `viewing_confirmed` are logged in `SavedService` and `ViewingService` after the write succeeds, so a rejected request logs nothing. A failed send is ignored.
+
+To see it: in the console, **Analytics → Funnels → New funnel**, add the five events in the order above. Events show up in **DebugView** within seconds if debug mode is on for the device:
+
+```bash
+adb shell setprop debug.firebase.analytics.app com.example.property_pulse
+```
+
+The standard reports take up to 24 hours.
+
+### Remote Config (`lib/services/remote_config_service.dart`)
+
+| Parameter | Type | In-app default | Effect |
+|---|---|---|---|
+| `show_comparable_ranking` | Boolean | `true` | Shows the **Rank comparable properties** button on a published listing |
+| `seasonal_banner_text` | String | empty | Shows a banner at the top of Explore; empty hides it |
+
+- The app fetches on startup with a 10 s timeout and a 1-minute `minimumFetchInterval`. Startup does not wait for the fetch. If the fetch fails or the device is offline, the in-app defaults stay.
+- The app listens to `onConfigUpdated` (real-time Remote Config). A published change is activated and the screens rebuild without a restart, usually within a few seconds. If real-time updates are blocked, restart the app after a minute to pick up the change.
+- To toggle: **Remote Config** in the console, add both parameters with the names and types above (once), change a value, then **Publish changes**. For example set `seasonal_banner_text` to `Spring open houses this weekend`, or set `show_comparable_ranking` to `false` while a listing is open.
+
+### Crashlytics (`lib/services/crash_service.dart`)
+
+- `FlutterError.onError` records Flutter framework errors as fatal, and `PlatformDispatcher.instance.onError` records uncaught async errors.
+- The Android build applies the `com.google.firebase.crashlytics` Gradle plugin (`android/settings.gradle.kts`, `android/app/build.gradle.kts`) so native stack traces are symbolicated.
+- **Send test crash** is at the bottom of your own Profile tab in debug builds only (`kDebugMode`). It calls `FirebaseCrashlytics.instance.crash()`, which closes the app. Reopen the app so the report is sent, then check **Crashlytics** in the console (it can take a few minutes the first time).
+- Debug builds are not obfuscated, so Dart frames are readable as-is. For an obfuscated release build, keep the symbols and upload them so Crashlytics can deobfuscate:
+
+```bash
+flutter build apk --release --obfuscate --split-debug-info=build/symbols
+firebase crashlytics:symbols:upload --app=1:1099299338620:android:62f0ca810af5d5068eccf9 build/symbols
+```
+
+The app id is `mobilesdk_app_id` from `android/app/google-services.json`.
+
+- Test: `flutter test test/analytics_test.dart test/remote_config_test.dart` covers the funnel events, that a rejected request logs nothing, and both flags applying live. `test/widget_test.dart` checks the crash button shows only on your own profile.
