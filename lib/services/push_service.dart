@@ -3,6 +3,24 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+/// Topic every signed-in user joins; new published listings are sent to it.
+const String kNewListingsTopic = 'new_listings';
+
+/// The parts of a push the app uses.
+class PushMessage {
+  const PushMessage({this.title = '', this.body = '', this.data = const {}});
+
+  final String title;
+  final String body;
+  final Map<String, dynamic> data;
+
+  factory PushMessage.fromRemote(RemoteMessage message) => PushMessage(
+    title: message.notification?.title ?? '',
+    body: message.notification?.body ?? '',
+    data: message.data,
+  );
+}
+
 /// Push notifications. The base class does nothing, so tests need no Firebase.
 /// `main.dart` sets [instance] to a [FirebasePushService].
 class PushService {
@@ -12,6 +30,9 @@ class PushService {
 
   /// Called after sign-in: asks for permission and saves this device's token.
   Future<void> start(String uid) async {}
+
+  /// Pushes that arrive while the app is open (no system notification shows).
+  Stream<PushMessage> get onForeground => const Stream.empty();
 }
 
 /// Saves the FCM token to `users/{uid}/private/fcm` and keeps it current.
@@ -33,6 +54,7 @@ class FirebasePushService extends PushService {
       // ignore: deprecated_member_use
       final token = await _messaging.getToken();
       if (token != null) await _saveToken(uid, token);
+      await _messaging.subscribeToTopic(kNewListingsTopic);
       await _tokenRefresh?.cancel();
       // ignore: deprecated_member_use
       _tokenRefresh = _messaging.onTokenRefresh.listen(
@@ -42,6 +64,10 @@ class FirebasePushService extends PushService {
       // Push is best effort; the app works without it.
     }
   }
+
+  @override
+  Stream<PushMessage> get onForeground =>
+      FirebaseMessaging.onMessage.map(PushMessage.fromRemote);
 
   Future<void> _saveToken(String uid, String token) {
     return _db

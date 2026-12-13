@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
@@ -47,10 +49,30 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _selectedIndex = widget.initialIndex;
 
+  StreamSubscription<PushMessage>? _foregroundPushes;
+
   @override
   void initState() {
     super.initState();
     PushService.instance.start(widget.currentUserUid);
+    _foregroundPushes = PushService.instance.onForeground.listen(_showPush);
+  }
+
+  @override
+  void dispose() {
+    _foregroundPushes?.cancel();
+    super.dispose();
+  }
+
+  /// In-app alert for a push that arrives while the app is open.
+  void _showPush(PushMessage message) {
+    if (!mounted) return;
+    final text = [
+      message.title,
+      message.body,
+    ].where((part) => part.isNotEmpty).join(': ');
+    if (text.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
