@@ -24,7 +24,7 @@ PropertyPulse keeps listings, viewings, and messages in one app. A viewing time 
 - **Team and time:** a small student team over four weeks (Nov 28 – Dec 13, 2026), with weekly milestones.
 - **Platform:** Android first. The iOS config exists but was not tested.
 - **Backend:** Firebase only (Auth, Firestore, Storage, FCM, Cloud Functions, Remote Config, Analytics, Crashlytics). No custom server.
-- **Cost:** the project stays on the free **Spark** plan. Cloud Functions need Blaze to deploy, so they run only in the emulator (see [Limitations](#limitations)).
+- **Cost:** the project stays on the free **Spark** plan on purpose. Cloud Functions need Blaze (billing) to deploy, so they are verified in the emulator instead of deployed (see [Limitations](#limitations)).
 - **Firestore queries:** one range filter (price) and one `array-contains` (first amenity) per query. Other filters run on the device.
 - **AI logic:** the course requires an explainable result, a named metric, a baseline, and inputs the user can change. No chatbot ranking and no trained model.
 - **Privacy:** only synthetic demo data. No real people, addresses, or credentials in the repo.
@@ -148,7 +148,7 @@ flowchart LR
 | Cloud Firestore | All app data (below) | Console → **Firestore Database → Data**: create a listing or request a viewing and watch the documents appear. |
 | Cloud Storage | Listing photos | Console → **Storage** → `listings/{sellerId}/{listingId}/`. The listing form shows upload progress, and **Force the next upload to fail** demonstrates the failure path. |
 | Cloud Messaging (FCM) | Topic `new_listings`, per-user pushes, deep links | Console → **Messaging → New campaign → Notification**. Target the topic `new_listings`, or a token from `users/{uid}/private/fcm`, and add custom data `listingId` or `viewingId`. With the app open you get a SnackBar; in the background, tap the notification to deep-link. |
-| Cloud Functions | `onViewingWritten`, `onMessageCreated`, `onListingPublished` | Not deployed (Spark plan). Run `firebase emulators:start --only functions,firestore` and watch the function logs in the Emulator UI at http://127.0.0.1:4000. |
+| Cloud Functions | `onViewingWritten`, `onMessageCreated`, `onListingPublished` | Not deployed by design (Spark plan, no billing). Run `firebase emulators:start --only functions,firestore` and watch the function logs in the Emulator UI at http://127.0.0.1:4000. |
 | Remote Config | `show_comparable_ranking`, `seasonal_banner_text` | Console → **Remote Config**: change a value and **Publish**. The app updates in real time without a restart. |
 | Analytics | Search → view → save → request → confirm funnel | Run `adb shell setprop debug.firebase.analytics.app com.example.property_pulse`, then check Console → **Analytics → DebugView**. Funnel report: **Analytics → Funnels**. |
 | Crashlytics | Fatal Flutter and async errors | Profile tab → **Send test crash** (debug builds only), reopen the app, then check Console → **Crashlytics**. |
@@ -174,7 +174,7 @@ flowchart LR
 
 ## Setup, run, and test
 
-**Tested with:** Flutter 3.50.0 (stable, framework `ab2912035e`), Dart 3.14.0, Java 21 (Homebrew `openjdk@21`), Node 26 locally for the functions (the deploy target is `nodejs20`). The release APK was installed and launched on an **Android 16 (API 36)** emulator. Firebase project: `property-pulse-csc4360`.
+**Tested with:** Flutter 3.50.0 (stable, framework `ab2912035e`), Dart 3.14.0, Java 21 (Homebrew `openjdk@21`), Node 26 locally for the functions (the declared runtime is `nodejs22`, which `firebase-admin` 14 requires). The release APK was installed and launched on an **Android 16 (API 36)** emulator. Firebase project: `property-pulse-csc4360`.
 
 ```bash
 git clone https://github.com/JamalLyons/csc4360-PropertyPulse-Project2.git
@@ -193,7 +193,7 @@ Deploy rules, indexes, and Storage rules (works on Spark):
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
 
-Cloud Functions (build, then run in the emulator; deploying needs Blaze):
+Cloud Functions (build, then run in the emulator; they are not deployed):
 
 ```bash
 cd functions && npm install && npm run build && cd ..
@@ -235,15 +235,13 @@ Install on a device:
 
 ## Limitations
 
-- **Cloud Functions aren't deployed.** The project is on Spark (billing not enabled), and Functions need Blaze. All three triggers were checked in the Firestore + Functions emulator only, so on real devices viewing, message, and new-listing pushes are **not delivered**. Console test messages still exercise the SnackBar and deep links.
+- **Cloud Functions aren't deployed, by choice.** Deploying needs the Blaze plan and a billing account, which this course project doesn't set up. All three triggers are verified in the Firestore + Functions emulator, so on real devices viewing, message, and new-listing pushes are **not delivered**. Console test messages still exercise the SnackBar and deep links.
 - **Release APK is signed with the debug key** (no release keystore exists). See [APK](#apk).
-- **Google Sign-In on Android likely fails.** `google-services.json` has no SHA-1 certificate fingerprint registered, so Android Google Sign-In usually returns `DEVELOPER_ERROR`. Email/password works. Fix: add the debug (and future release) SHA-1 in Project settings and download the config again. Not verified on a device.
+- **Google Sign-In depends on the build machine's key.** The Google provider is enabled, and the SHA-1 of the debug key that signed the release APK is registered on the Firebase Android app, so that APK can use Google Sign-In. An APK built on another machine is signed with a different debug key. Add that machine's SHA-1 in **Project settings → Your apps**, or Google Sign-In there fails with `DEVELOPER_ERROR`. Email/password works everywhere. Google Sign-In was not tried on the emulator (no Google account on it).
 - **Only tested on Android.** The release APK was installed and launched on an Android 16 (API 36) emulator: the Explore screen loaded and the notification permission prompt appeared. iOS has config files but was never built, and push on iOS would also need an APNs key.
 - **Security rules weren't run against the emulator.** They compile (`firebase deploy --only firestore:rules --dry-run`) and match the client tests, but there is no `@firebase/rules-unit-testing` suite.
 - **Search does part of the work on the phone.** Firestore filters by city, type, price range, and the first amenity. Extra amenities are checked on the device, and the comparable ranking reads every published listing. Fine for a demo; slow for thousands of listings.
-- **One push token per user.** `users/{uid}/private/fcm` keeps only the latest device, and sign-out doesn't delete the token. Two people who use the same phone one after the other can each get the other's pushes.
-- **Role is self-assigned.** The profile rule checks that the role is `buyer` or `seller` but lets the owner change it, so anyone can become a seller.
-- **`nodejs20` runtime.** Node 20 is past end of life, so a future deploy may warn or need `nodejs22`.
+- **One push token per user, kept after sign-out.** `users/{uid}/private/fcm` keeps only the latest device, and sign-out doesn't delete the token. Two people who use the same phone one after the other can each get the other's pushes. Tracked in [#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12).
 - **Placeholder app identity.** The application id is `com.example.property_pulse` and the launcher label is `property_pulse`.
 
 ## Post-release backlog
@@ -252,13 +250,10 @@ Install on a device:
 
 | Issue | Impact | Next step |
 |---|---|---|
-| Functions not deployed (Spark) | No automatic pushes on devices | Ask the course team about Blaze, then `firebase deploy --only functions` |
-| No SHA-1 in Firebase Android app | Google Sign-In fails on Android | Register SHA-1 fingerprints and re-download `google-services.json` |
+| Google Sign-In tied to one machine's debug SHA-1 | Builds from other machines can't use Google Sign-In | Register each builder's SHA-1, or use one shared upload key |
 | Debug-signed release | Can't publish; reinstall conflicts across machines | Create an upload keystore kept out of Git (`key.properties` in `.gitignore`) |
-| Token kept after sign-out | Wrong user can receive pushes on a shared phone | Delete `private/fcm` and call `deleteToken` on sign-out; store tokens per device |
-| Role can be changed by the owner | Any user can become a seller | Lock `role` after create in the rules, or set it with a custom claim |
+| Token kept after sign-out ([#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12)) | Wrong user can receive pushes on a shared phone | Delete `private/fcm`, call `deleteToken`, and leave the topic on sign-out |
 | No rules unit tests | Rule regressions go unnoticed | Add `@firebase/rules-unit-testing` cases for listings, viewings, and messages |
-| Open Dependabot PR #10 (functions deps) | Outdated `firebase-functions` / `firebase-admin` | Review after deploy is possible; v7 has breaking changes |
 | Week 1 AI-log row has `todo` cells | Incomplete AI disclosure for PR #1 | The Week 1 author fills in what was accepted and how it was checked |
 
 ### Next experiments
@@ -272,7 +267,8 @@ Install on a device:
 
 - **On-device ranking instead of a Cloud Function or an LLM.** Explainable, free, and testable offline, but it reads every published listing, and the weights are hand-set.
 - **Deterministic ids** (`{listingId}_{buyerId}` threads, `{listingId}_{startMillis}` slots). One thread per buyer and listing, and no double-booking without a server, but a buyer can't have two separate threads about one listing.
-- **In-app notification documents and FCM pushes** both exist. The documents work on Spark; the pushes need Functions. The cost is two notification paths to keep in sync.
+- **In-app notification documents and FCM pushes** both exist. The documents work on Spark; the pushes need deployed Functions. The cost is two notification paths to keep in sync.
+- **Self-chosen roles.** Users pick Buyer or Seller at sign-up and can switch on their Profile. Any account can sell, so a role switch grants nothing new. A seller who switches to Buyer can no longer edit or archive their listings until they switch back.
 - **Repository + in-memory fakes** instead of a state-management package. More files, but 84 tests run without Firebase.
 - **Client-side amenity filtering** avoids a composite index per amenity combination, at the cost of reading extra documents.
 
@@ -411,7 +407,7 @@ The app id is `mobilesdk_app_id` from `android/app/google-services.json`.
 - **Tap (background or terminated):** `onMessageOpenedApp` and `getInitialMessage` route by the `data` payload. `viewingId` switches to the Inbox tab, `conversationId` to the Messages tab, and `listingId` alone opens the listing detail. A viewing push also carries `listingId`; the viewing wins.
 - Like the other services, the base class does nothing, so tests need no Firebase. `test/push_test.dart` covers the routing rules, the foreground SnackBar, a background tap opening the listing, and a launch tap opening the Inbox.
 
-#### Functions (`functions/`, TypeScript, 2nd gen, Node 20, `firebase-functions` v6, `firebase-admin` v13)
+#### Functions (`functions/`, TypeScript, 2nd gen, Node 22, `firebase-functions` v7, `firebase-admin` v14)
 
 | Function | Trigger | Sends when | Recipient | `data` payload |
 |---|---|---|---|---|
@@ -436,14 +432,14 @@ This was checked in the emulator. A viewing set to `requested` and then `cancell
 
 On a device: sign in on two phones (buyer and seller), request a viewing, then confirm it, and send a message. Background the app to see the system notification and tap it. Publishing a listing should reach every signed-in device.
 
-#### Billing status (known limitation)
+#### Billing status (by design)
 
-`property-pulse-csc4360` is on the **Spark** plan (billing not enabled as of 2026-12-13). Deploying Cloud Functions needs **Blaze**, so the functions are **not deployed**. They were checked only in the emulator. Once billing is enabled:
+`property-pulse-csc4360` stays on the free **Spark** plan. Deploying Cloud Functions needs **Blaze** and a billing account, which this course project doesn't set up, so the functions are **not deployed**. They are verified in the emulator. The dependency upgrade in PR #10 (`firebase-functions` 7, `firebase-admin` 14) was rechecked there too. If billing is ever enabled:
 
 ```bash
 firebase deploy --only functions
 ```
 
-Until then, no viewing, message, or listing push is delivered on real devices. The client still saves tokens and joins the topic, so a test message from the console (**Messaging → New campaign**, to a token or the `new_listings` topic, with a `listingId` custom data key) checks the SnackBar and the deep links.
+Without a deploy, no viewing, message, or listing push is delivered on real devices. The client still saves tokens and joins the topic, so a test message from the console (**Messaging → New campaign**, to a token or the `new_listings` topic, with a `listingId` custom data key) checks the SnackBar and the deep links.
 
-The functions request the `nodejs20` runtime as specified. Node 20 is past end of life, so the deploy may warn or need `nodejs22` in `firebase.json` and `functions/package.json`.
+The functions declare the `nodejs22` runtime because `firebase-admin` 14 requires Node 22 or newer.
