@@ -233,6 +233,49 @@ Install on a device:
 2. With USB: `adb install -r app-release.apk`. Without: open the file on the phone and allow **Install unknown apps** for the file manager or browser when asked.
 3. Open **property_pulse**, register, and allow notifications when asked (Android 13+).
 
+## Limitations
+
+- **Cloud Functions aren't deployed.** The project is on Spark (billing not enabled), and Functions need Blaze. All three triggers were checked in the Firestore + Functions emulator only, so on real devices viewing, message, and new-listing pushes are **not delivered**. Console test messages still exercise the SnackBar and deep links.
+- **Release APK is signed with the debug key** (no release keystore exists). See [APK](#apk).
+- **Google Sign-In on Android likely fails.** `google-services.json` has no SHA-1 certificate fingerprint registered, so Android Google Sign-In usually returns `DEVELOPER_ERROR`. Email/password works. Fix: add the debug (and future release) SHA-1 in Project settings and download the config again. Not verified on a device.
+- **Only tested on Android.** The release APK was installed and launched on an Android 16 (API 36) emulator: the Explore screen loaded and the notification permission prompt appeared. iOS has config files but was never built, and push on iOS would also need an APNs key.
+- **Security rules weren't run against the emulator.** They compile (`firebase deploy --only firestore:rules --dry-run`) and match the client tests, but there is no `@firebase/rules-unit-testing` suite.
+- **Search does part of the work on the phone.** Firestore filters by city, type, price range, and the first amenity. Extra amenities are checked on the device, and the comparable ranking reads every published listing. Fine for a demo; slow for thousands of listings.
+- **One push token per user.** `users/{uid}/private/fcm` keeps only the latest device, and sign-out doesn't delete the token. Two people who use the same phone one after the other can each get the other's pushes.
+- **Role is self-assigned.** The profile rule checks that the role is `buyer` or `seller` but lets the owner change it, so anyone can become a seller.
+- **`nodejs20` runtime.** Node 20 is past end of life, so a future deploy may warn or need `nodejs22`.
+- **Placeholder app identity.** The application id is `com.example.property_pulse` and the launcher label is `property_pulse`.
+
+## Post-release backlog
+
+### Known issues
+
+| Issue | Impact | Next step |
+|---|---|---|
+| Functions not deployed (Spark) | No automatic pushes on devices | Ask the course team about Blaze, then `firebase deploy --only functions` |
+| No SHA-1 in Firebase Android app | Google Sign-In fails on Android | Register SHA-1 fingerprints and re-download `google-services.json` |
+| Debug-signed release | Can't publish; reinstall conflicts across machines | Create an upload keystore kept out of Git (`key.properties` in `.gitignore`) |
+| Token kept after sign-out | Wrong user can receive pushes on a shared phone | Delete `private/fcm` and call `deleteToken` on sign-out; store tokens per device |
+| Role can be changed by the owner | Any user can become a seller | Lock `role` after create in the rules, or set it with a custom claim |
+| No rules unit tests | Rule regressions go unnoticed | Add `@firebase/rules-unit-testing` cases for listings, viewings, and messages |
+| Open Dependabot PR #10 (functions deps) | Outdated `firebase-functions` / `firebase-admin` | Review after deploy is possible; v7 has breaking changes |
+| Week 1 AI-log row has `todo` cells | Incomplete AI disclosure for PR #1 | The Week 1 author fills in what was accepted and how it was checked |
+
+### Next experiments
+
+1. **Learn ranking weights from behavior.** Use saves and viewing requests (already logged as Analytics events) as implicit relevance, and compare nDCG@5 of the learned weights with the current defaults on held-out listings.
+2. **Real-data quality check.** Grade the top 5 comparables for 20 real-looking synthetic subjects with two raters, and report nDCG@5 with agreement, instead of one fixed set.
+3. **Server-side geo filter.** Store a geohash and query by distance band, then measure read counts and latency against reading the whole published set.
+4. **Notification usefulness.** Use Remote Config to turn the `new_listings` topic push on for half of users and compare the listing-view rate.
+
+### Trade-offs we made
+
+- **On-device ranking instead of a Cloud Function or an LLM.** Explainable, free, and testable offline, but it reads every published listing, and the weights are hand-set.
+- **Deterministic ids** (`{listingId}_{buyerId}` threads, `{listingId}_{startMillis}` slots). One thread per buyer and listing, and no double-booking without a server, but a buyer can't have two separate threads about one listing.
+- **In-app notification documents and FCM pushes** both exist. The documents work on Spark; the pushes need Functions. The cost is two notification paths to keep in sync.
+- **Repository + in-memory fakes** instead of a state-management package. More files, but 84 tests run without Firebase.
+- **Client-side amenity filtering** avoids a composite index per amenity combination, at the cost of reading extra documents.
+
 ## Feature notes
 
 Implementation notes per feature, written when each PR merged.
