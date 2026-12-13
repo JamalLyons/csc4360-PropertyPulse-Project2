@@ -80,9 +80,13 @@ class _MainShellState extends State<MainShell> {
       message.body,
     ].where((part) => part.isNotEmpty).join(': ');
     if (text.isEmpty) return;
+    // Sellers are on the new_listings topic too; skip their own listing.
+    if (message.data['sellerId'] == widget.currentUserUid) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(text),
+        // A SnackBar with an action stays up by default; let it time out.
+        persist: false,
         action: message.destination == PushDestination.none
             ? null
             : SnackBarAction(

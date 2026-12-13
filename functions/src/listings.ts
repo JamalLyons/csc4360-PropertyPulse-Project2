@@ -18,7 +18,7 @@ export const onListingPublished = onDocumentWritten(
         title: "New listing",
         body: `${after.title} in ${after.city}`,
       },
-      data: { listingId: event.params.listingId },
+      data: { listingId: event.params.listingId, sellerId: String(after.sellerId ?? "") },
     });
   },
 );
