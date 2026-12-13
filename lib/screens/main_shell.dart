@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
 import '../services/profile_service.dart';
+import '../services/push_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'explore_screen.dart';
@@ -45,6 +46,12 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   late int _selectedIndex = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    PushService.instance.start(widget.currentUserUid);
+  }
 
   @override
   Widget build(BuildContext context) {
