@@ -135,7 +135,17 @@ class FirestoreViewingRepository implements ViewingRepository {
     final viewingRef = _viewings.doc(viewing.id);
     final slotRef = _slots.doc(slot.id);
     return _firestore.runTransaction((txn) async {
-      final existingSlot = await txn.get(slotRef);
+      final DocumentSnapshot<Map<String, dynamic>> existingSlot;
+      try {
+        existingSlot = await txn.get(slotRef);
+      } on FirebaseException catch (e) {
+        // Rules hide a slot booked by someone else, so a denied read means
+        // the time is taken.
+        if (e.code == 'permission-denied') {
+          throw const ViewingConflictException();
+        }
+        rethrow;
+      }
       if (existingSlot.exists) {
         throw const ViewingConflictException();
       }
