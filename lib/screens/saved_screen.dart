@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/listing.dart';
 import '../models/saved_listing.dart';
 import '../models/user_profile.dart';
+import '../services/analytics_service.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
 import '../services/saved_service.dart';
@@ -173,6 +174,7 @@ class _SavedScreenState extends State<SavedScreen> {
   }
 
   void _open(String listingId) {
+    AnalyticsService.instance.listingViewed(listingId, source: 'saved');
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => ListingDetailScreen(

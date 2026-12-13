@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/listing.dart';
 import '../models/user_profile.dart';
 import '../models/viewing.dart';
+import 'analytics_service.dart';
 import 'viewing_repository.dart';
 
 /// Requests, confirms, declines, and cancels 30-minute viewing slots.
@@ -11,11 +12,14 @@ class ViewingService {
     ViewingRepository? repository,
     FirebaseFirestore? firestore,
     DateTime Function()? now,
+    AnalyticsService? analytics,
   })  : _repository = repository ?? FirestoreViewingRepository(firestore),
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _analytics = analytics ?? AnalyticsService.instance;
 
   final ViewingRepository _repository;
   final DateTime Function() _now;
+  final AnalyticsService _analytics;
 
   Stream<List<Viewing>> watchForUser(String uid) =>
       _repository.watchForUser(uid);
@@ -42,24 +46,28 @@ class ViewingService {
     );
     final errors = ViewingValidators.validateRequest(viewing, now: _now());
     if (errors.isNotEmpty) throw ViewingValidationException(errors);
-    return _repository.createRequest(
+    final created = await _repository.createRequest(
       viewing: viewing,
       notifications: viewingNotificationsFor(viewing),
     );
+    _analytics.viewingRequested(created.listingId);
+    return created;
   }
 
   Future<Viewing> confirm({
     required String currentUserUid,
     required UserRole role,
     required String viewingId,
-  }) {
-    return _change(
+  }) async {
+    final confirmed = await _change(
       currentUserUid: currentUserUid,
       role: role,
       viewingId: viewingId,
       next: ViewingStatus.confirmed,
       sellerAction: true,
     );
+    _analytics.viewingConfirmed(confirmed.listingId);
+    return confirmed;
   }
 
   Future<Viewing> decline({

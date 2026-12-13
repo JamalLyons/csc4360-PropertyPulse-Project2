@@ -190,6 +190,8 @@ void main() {
       expect(find.text('Private Contact Details'), findsOneWidget);
       expect(find.text('jordan@example.com'), findsOneWidget);
       expect(find.byTooltip('Edit profile'), findsOneWidget);
+      // Tests run in debug mode, where the owner gets the Crashlytics button.
+      expect(find.byKey(const Key('test-crash')), findsOneWidget);
     });
 
     testWidgets('non-owner cannot see private contact details or edit button',
@@ -222,6 +224,7 @@ void main() {
       expect(find.text('Jordan Seller'), findsOneWidget);
       expect(find.text('jordan@example.com'), findsNothing);
       expect(find.byTooltip('Edit profile'), findsNothing);
+      expect(find.byKey(const Key('test-crash')), findsNothing);
       expect(
         find.text('Private contact details are hidden for other users.'),
         findsOneWidget,
