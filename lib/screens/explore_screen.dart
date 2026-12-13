@@ -6,6 +6,7 @@ import '../models/user_profile.dart';
 import '../services/analytics_service.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
+import '../services/remote_config_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'listing_detail_screen.dart';
@@ -157,6 +158,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           : null,
       body: Column(
         children: [
+          const _SeasonalBanner(),
           if (widget.isSeller)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -266,6 +268,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Remote Config `seasonal_banner_text`; hidden while empty.
+class _SeasonalBanner extends StatelessWidget {
+  const _SeasonalBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ValueListenableBuilder<AppFlags>(
+      valueListenable: RemoteConfigService.instance.flags,
+      builder: (context, flags, _) {
+        if (flags.seasonalBannerText.isEmpty) return const SizedBox.shrink();
+        return Container(
+          key: const Key('seasonal-banner'),
+          width: double.infinity,
+          color: theme.colorScheme.tertiaryContainer,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(
+            flags.seasonalBannerText,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onTertiaryContainer,
+            ),
+          ),
+        );
+      },
     );
   }
 }

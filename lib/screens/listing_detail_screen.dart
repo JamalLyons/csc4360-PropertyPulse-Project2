@@ -7,6 +7,7 @@ import '../models/viewing.dart';
 import '../models/conversation.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
+import '../services/remote_config_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'comparable_properties_screen.dart';
@@ -209,26 +210,38 @@ class ListingDetailScreen extends StatelessWidget {
                       listing.description,
                       style: theme.textTheme.bodyMedium,
                     ),
-                    if (listing.status == ListingStatus.published) ...[
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        key: const Key('rank-comparables'),
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (context) => ComparablePropertiesScreen(
-                                subject: listing,
-                                candidateStream: listingService.watchPublished(
-                                  const ListingSearchFilters(),
-                                ),
-                              ),
+                    if (listing.status == ListingStatus.published)
+                      // Remote Config `show_comparable_ranking`, applied live.
+                      ValueListenableBuilder<AppFlags>(
+                        valueListenable: RemoteConfigService.instance.flags,
+                        builder: (context, flags, _) {
+                          if (!flags.showComparableRanking) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: OutlinedButton.icon(
+                              key: const Key('rank-comparables'),
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        ComparablePropertiesScreen(
+                                      subject: listing,
+                                      candidateStream:
+                                          listingService.watchPublished(
+                                        const ListingSearchFilters(),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.leaderboard_outlined),
+                              label: const Text('Rank comparable properties'),
                             ),
                           );
                         },
-                        icon: const Icon(Icons.leaderboard_outlined),
-                        label: const Text('Rank comparable properties'),
                       ),
-                    ],
                     if (messagingService != null &&
                         listing.status == ListingStatus.published &&
                         listing.sellerId != currentUserUid) ...[
