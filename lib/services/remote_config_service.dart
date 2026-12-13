@@ -7,6 +7,7 @@ class AppFlags {
   const AppFlags({
     this.showComparableRanking = true,
     this.seasonalBannerText = '',
+    this.showCrashTest = false,
   });
 
   /// Shows the "Rank comparable properties" button on listing detail.
@@ -14,6 +15,10 @@ class AppFlags {
 
   /// Banner on Explore. Empty hides it.
   final String seasonalBannerText;
+
+  /// Shows "Send test crash" on the profile in release builds, so the demo
+  /// can show a deobfuscated Crashlytics report. Debug builds always show it.
+  final bool showCrashTest;
 }
 
 /// Remote Config flags. The base class only holds the in-app defaults, so
@@ -38,6 +43,7 @@ class FirebaseRemoteConfigService extends RemoteConfigService {
 
   static const showComparableRankingKey = 'show_comparable_ranking';
   static const seasonalBannerTextKey = 'seasonal_banner_text';
+  static const showCrashTestKey = 'show_crash_test';
 
   final FirebaseRemoteConfig _rc;
 
@@ -47,6 +53,7 @@ class FirebaseRemoteConfigService extends RemoteConfigService {
       await _rc.setDefaults(const {
         showComparableRankingKey: true,
         seasonalBannerTextKey: '',
+        showCrashTestKey: false,
       });
       // A 1-minute interval lets a console change show up during a demo.
       await _rc.setConfigSettings(
@@ -82,6 +89,7 @@ class FirebaseRemoteConfigService extends RemoteConfigService {
     const fallback = AppFlags();
     final show = _rc.getValue(showComparableRankingKey);
     final banner = _rc.getValue(seasonalBannerTextKey);
+    final crashTest = _rc.getValue(showCrashTestKey);
     flags.value = AppFlags(
       showComparableRanking: show.source == ValueSource.valueStatic
           ? fallback.showComparableRanking
@@ -89,6 +97,9 @@ class FirebaseRemoteConfigService extends RemoteConfigService {
       seasonalBannerText: banner.source == ValueSource.valueStatic
           ? fallback.seasonalBannerText
           : banner.asString().trim(),
+      showCrashTest: crashTest.source == ValueSource.valueStatic
+          ? fallback.showCrashTest
+          : crashTest.asBool(),
     );
   }
 }

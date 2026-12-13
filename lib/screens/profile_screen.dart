@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/crash_service.dart';
+import '../services/remote_config_service.dart';
 import '../services/profile_service.dart';
 
 /// Displays and (when [isOwner] is true) edits a buyer or seller profile.
@@ -243,15 +244,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ] else ...[
               _buildReadOnlyDetails(context, profile, contact),
             ],
-            if (kDebugMode && widget.isOwner) ...[
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                key: const Key('test-crash'),
-                onPressed: () => CrashService.instance.testCrash(),
-                icon: const Icon(Icons.bug_report_outlined),
-                label: const Text('Send test crash'),
+            if (widget.isOwner)
+              ValueListenableBuilder<AppFlags>(
+                valueListenable: RemoteConfigService.instance.flags,
+                builder: (context, flags, _) {
+                  if (!kDebugMode && !flags.showCrashTest) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: OutlinedButton.icon(
+                      key: const Key('test-crash'),
+                      onPressed: () => CrashService.instance.testCrash(),
+                      icon: const Icon(Icons.bug_report_outlined),
+                      label: const Text('Send test crash'),
+                    ),
+                  );
+                },
               ),
-            ],
           ],
         ),
       ),
