@@ -56,6 +56,122 @@ The full contract, scoring rules, and rejected alternatives are in [docs/compara
 
 > **Note:** The baseline's 0.844 was computed once from the same synthetic set and grades for this README. The app and tests compute only the ranker's score.
 
+## Architecture
+
+Screens never call Firestore directly. Each feature has a thin **service** (validation, rules the UI must follow, analytics after a successful write) over a **repository** interface. The repository has a Firestore version for the app and an in-memory fake in `test/support/` for tests. Cross-cutting Firebase products (Analytics, Crashlytics, Remote Config, push) are single services with a no-op base class, set once in `lib/main.dart`, so tests run without Firebase.
+
+```mermaid
+flowchart LR
+  subgraph Screens["Flutter screens (lib/screens)"]
+    Auth[AuthScreen]
+    Shell[MainShell]
+    Explore[ExploreScreen]
+    Detail[ListingDetailScreen]
+    Form[ListingFormScreen]
+    Comp[ComparablePropertiesScreen]
+    Saved[SavedScreen / CompareScreen]
+    Inbox[ViewingsScreen - Inbox]
+    Msgs[MessagesScreen / ConversationScreen]
+    Profile[ProfileScreen]
+  end
+
+  subgraph Services["Services (lib/services)"]
+    AuthS[AuthService]
+    ProfS[ProfileService]
+    ListS[ListingService]
+    ViewS[ViewingService]
+    SavS[SavedService]
+    MsgS[MessagingService]
+    Rank["ranking/ (pure Dart)"]
+    Ana[AnalyticsService]
+    RC[RemoteConfigService]
+    Crash[CrashService]
+    Push[PushService]
+  end
+
+  subgraph Repos["Repositories (lib/services/*_repository.dart)"]
+    ListR[ListingRepository]
+    Upl[ListingImageUploader]
+    ViewR[ViewingRepository]
+    SavR[SavedRepository]
+    MsgR[MessagingRepository]
+  end
+
+  subgraph Firebase
+    FA[(Auth)]
+    FS[(Firestore)]
+    ST[(Storage)]
+    FN[[Cloud Functions]]
+    FCM[[FCM]]
+    Other[(Analytics / Remote Config / Crashlytics)]
+  end
+
+  Auth --> AuthS --> FA
+  Profile --> ProfS --> FS
+  Explore & Form & Detail --> ListS --> ListR --> FS
+  ListS --> Upl --> ST
+  Comp --> Rank
+  Comp --> ListS
+  Detail & Inbox --> ViewS --> ViewR --> FS
+  Saved --> SavS --> SavR --> FS
+  Msgs --> MsgS --> MsgR --> FS
+  Explore & Detail --> RC
+  ListS & SavS & ViewS --> Ana
+  Ana & RC & Crash --> Other
+  Shell --> Push --> FCM
+  Push --> FS
+  FS -- "viewings, messages, listings triggers" --> FN --> FCM
+```
+
+## Feature map
+
+| Feature | Screen(s) | Service | Firestore / Storage | Test file(s) | PR |
+|---|---|---|---|---|---|
+| Auth and profiles | `auth_screen.dart`, `profile_screen.dart` | `AuthService`, `ProfileService` | `users/{uid}`, `users/{uid}/private/contact` | `widget_test.dart` | [#1](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/1) |
+| Listings and photos | `listing_form_screen.dart`, `listing_detail_screen.dart` | `ListingService`, `ListingImageUploader` | `listings/{id}`; Storage `listings/{sellerId}/{listingId}/…` | `listing_test.dart`, `listing_screen_test.dart` | [#3](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/3) |
+| Multi-filter search | `explore_screen.dart` | `ListingService.watchPublished` | `listings` + composite indexes | `listing_test.dart`, `listing_screen_test.dart` | [#3](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/3) |
+| Viewing slots | `listing_detail_screen.dart`, `viewings_screen.dart` (Inbox) | `ViewingService` | `viewings`, `viewingSlots`, `users/{uid}/notifications` | `viewing_test.dart`, `viewing_screen_test.dart` | [#4](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/4) |
+| Comparable ranking (AI logic) | `comparable_properties_screen.dart` | `lib/ranking/`, `ListingService` | `listings` (read only) | `comparable_ranking_test.dart`, `comparable_screen_test.dart` | [#5](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/5) |
+| Saved and compare | `saved_screen.dart`, `compare_screen.dart`, bookmark on detail | `SavedService` | `users/{uid}/saved/{listingId}` | `saved_compare_test.dart` | [#6](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/6) |
+| Messaging | `messages_screen.dart`, `conversation_screen.dart` | `MessagingService` | `conversations/{id}`, `…/messages`, `users/{uid}/blocked` | `messaging_test.dart` | [#7](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/7) |
+| Analytics funnel | Explore, Saved, listing detail | `AnalyticsService` | — | `analytics_test.dart` | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) |
+| Remote Config flags | Explore banner, listing detail | `RemoteConfigService` | — | `remote_config_test.dart` | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) |
+| Crashlytics | Profile (debug test crash) | `CrashService` | — | `widget_test.dart` | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) |
+| Push notifications | `main_shell.dart` (SnackBar, deep links) | `PushService` | `users/{uid}/private/fcm`, topic `new_listings` | `push_test.dart` | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) |
+| Cloud Functions | — | `functions/src/*.ts` | Triggers on `viewings`, `conversations/*/messages`, `listings` | Emulator only | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) |
+
+## Firebase services
+
+| Service | Used for | How to see it live |
+|---|---|---|
+| Authentication | Email/password and Google sign-in, password reset | Console → **Authentication → Users**: a new account appears after sign-up. |
+| Cloud Firestore | All app data (below) | Console → **Firestore Database → Data**: create a listing or request a viewing and watch the documents appear. |
+| Cloud Storage | Listing photos | Console → **Storage** → `listings/{sellerId}/{listingId}/`. The listing form shows upload progress, and **Force the next upload to fail** demonstrates the failure path. |
+| Cloud Messaging (FCM) | Topic `new_listings`, per-user pushes, deep links | Console → **Messaging → New campaign → Notification**. Target the topic `new_listings`, or a token from `users/{uid}/private/fcm`, and add custom data `listingId` or `viewingId`. With the app open you get a SnackBar; in the background, tap the notification to deep-link. |
+| Cloud Functions | `onViewingWritten`, `onMessageCreated`, `onListingPublished` | Not deployed (Spark plan). Run `firebase emulators:start --only functions,firestore` and watch the function logs in the Emulator UI at http://127.0.0.1:4000. |
+| Remote Config | `show_comparable_ranking`, `seasonal_banner_text` | Console → **Remote Config**: change a value and **Publish**. The app updates in real time without a restart. |
+| Analytics | Search → view → save → request → confirm funnel | Run `adb shell setprop debug.firebase.analytics.app com.example.property_pulse`, then check Console → **Analytics → DebugView**. Funnel report: **Analytics → Funnels**. |
+| Crashlytics | Fatal Flutter and async errors | Profile tab → **Send test crash** (debug builds only), reopen the app, then check Console → **Crashlytics**. |
+
+## Data model and trust boundaries
+
+| Path | Holds | Who can read | Who can write |
+|---|---|---|---|
+| `users/{uid}` | `uid`, `displayName`, `role` (`buyer`/`seller`), `bio`, `city`, `photoUrl` | Any signed-in user | Owner only; `uid` must match, name 2–60 characters, valid role |
+| `users/{uid}/private/{doc}` | `contact` (email, phone, preferred method) and `fcm` (`token`, `updatedAt`) | Owner only | Owner only (Functions read with the Admin SDK) |
+| `users/{uid}/saved/{listingId}` | `listingId`, `savedAt` | Owner only | Owner only |
+| `users/{uid}/blocked/{otherUid}` | A block | Owner, plus the blocked user may `get` the one document naming them | Owner only |
+| `users/{uid}/notifications/{id}` | In-app viewing notices | Recipient only | Created by the buyer or seller of that viewing, matching its current status; never updated or deleted |
+| `listings/{id}` | Seller fields, price, type, amenities, status, photo URLs, optional size and coordinates | Signed-in users if `published`; drafts and archives only by the owner | Seller role and `sellerId == auth.uid`; the payload must pass `isValidListing` (price $1–$100M, ≤ 8 amenities, ≤ 6 photos, ≥ 1 photo to publish); `sellerId` can't change |
+| `viewings/{id}` | Buyer, seller, listing, `start`, 30 minutes, status | The buyer and the seller | Buyer creates `requested` for a future half-hour on a published listing, together with its slot. Seller confirms or declines; buyer cancels. Only `status`/`updatedAt` change; never deleted |
+| `viewingSlots/{listingId}_{startMillis}` | Lock for an active booking | The buyer and the seller | Created only in the same transaction as its viewing; deleted only on decline or cancel. A second create of an existing slot is denied, so a time can't be double-booked |
+| `conversations/{listingId}_{buyerId}` | `participantIds`, `listingId`, `listingTitle`, `lastMessage`, `lastMessageAt`, `lastReadAt` | The two participants (a missing thread can be checked before creation) | Participants; only `lastMessage`, `lastMessageAt`, `lastReadAt` change, and a new `lastMessage` requires no block |
+| `…/messages/{id}` | `senderId`, `text` (1–1000), `sentAt` | Participants | Sender is a participant, `senderId == auth.uid`, `sentAt == request.time`, no block either way; never updated or deleted |
+
+**Storage** (`storage.rules`): `listings/{sellerId}/{listingId}/{file}` is readable by any signed-in user. Only `sellerId` can upload or delete, and only `image/*` files up to 5 MB.
+
+**Trust boundaries.** The client is never trusted for ownership: every write checks `request.auth.uid` against the document's owner field, and fields that set ownership (`sellerId`, `participantIds`, `buyerId`) can't change after creation. Double-booking is prevented by the server-side slot document inside the transaction, not by a client check. Private contact details and push tokens live in an owner-only subcollection, separate from the public profile. Cloud Functions run with the Admin SDK, bypass rules, and only read tokens and send pushes.
+
 ## Environment & Setup
 
 - **Flutter:** 3.50.0 (channel `stable`)
