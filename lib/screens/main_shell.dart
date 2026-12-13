@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
@@ -5,9 +7,11 @@ import '../services/auth_service.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
 import '../services/profile_service.dart';
+import '../services/push_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'explore_screen.dart';
+import 'listing_detail_screen.dart';
 import 'listing_form_screen.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart';
@@ -46,12 +50,84 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _selectedIndex = widget.initialIndex;
 
+  StreamSubscription<PushMessage>? _foregroundPushes;
+  StreamSubscription<PushMessage>? _openedPushes;
+  UserRole? _role;
+
+  @override
+  void initState() {
+    super.initState();
+    PushService.instance.start(widget.currentUserUid);
+    _foregroundPushes = PushService.instance.onForeground.listen(_showPush);
+    _openedPushes = PushService.instance.onOpened.listen(_openPush);
+    PushService.instance.initialMessage().then((message) {
+      if (message != null) _openPush(message);
+    });
+  }
+
+  @override
+  void dispose() {
+    _foregroundPushes?.cancel();
+    _openedPushes?.cancel();
+    super.dispose();
+  }
+
+  /// In-app alert for a push that arrives while the app is open.
+  void _showPush(PushMessage message) {
+    if (!mounted) return;
+    final text = [
+      message.title,
+      message.body,
+    ].where((part) => part.isNotEmpty).join(': ');
+    if (text.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        action: message.destination == PushDestination.none
+            ? null
+            : SnackBarAction(
+                label: 'Open',
+                onPressed: () => _openPush(message),
+              ),
+      ),
+    );
+  }
+
+  /// Deep link from a tapped push: the listing, the Inbox, or Messages.
+  void _openPush(PushMessage message) {
+    if (!mounted) return;
+    switch (message.destination) {
+      case PushDestination.viewings:
+        setState(() => _selectedIndex = 2);
+      case PushDestination.messages:
+        setState(() => _selectedIndex = 3);
+      case PushDestination.listing:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => ListingDetailScreen(
+              listingId: message.listingId!,
+              currentUserUid: widget.currentUserUid,
+              role: _role ?? UserRole.buyer,
+              listingService: widget.listingService,
+              viewingService: widget.viewingService,
+              savedService: widget.savedService,
+              messagingService: widget.messagingService,
+              pickImage: widget.pickListingImage,
+            ),
+          ),
+        );
+      case PushDestination.none:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<UserProfile?>(
       stream: widget.profileService.watchProfile(widget.currentUserUid),
       builder: (context, profileSnapshot) {
-        return _buildShell(profileSnapshot.data?.role);
+        _role = profileSnapshot.data?.role;
+        return _buildShell(_role);
       },
     );
   }

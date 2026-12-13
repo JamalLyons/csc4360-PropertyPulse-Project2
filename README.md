@@ -124,3 +124,50 @@ firebase crashlytics:symbols:upload --app=1:1099299338620:android:62f0ca810af5d5
 The app id is `mobilesdk_app_id` from `android/app/google-services.json`.
 
 - Test: `flutter test test/analytics_test.dart test/remote_config_test.dart` covers the funnel events, that a rejected request logs nothing, and both flags applying live. `test/widget_test.dart` checks the crash button shows only on your own profile.
+
+## Push Notifications (FCM + Cloud Functions)
+
+### Client (`lib/services/push_service.dart`)
+
+- After sign-in, `MainShell` calls `PushService.instance.start(uid)`. It asks for notification permission (Android 13+ shows the system prompt), saves the FCM registration token to `users/{uid}/private/fcm` as `{token, updatedAt}`, and rewrites it on every token refresh. The existing owner-only `private/{docId}` rule covers that document; the functions read it with the Admin SDK.
+- Every signed-in user subscribes to the `new_listings` topic.
+- **Foreground:** a push that arrives while the app is open shows a SnackBar (`title: body`) with an **Open** action when the push names a screen.
+- **Tap (background or terminated):** `onMessageOpenedApp` and `getInitialMessage` route by the `data` payload. `viewingId` switches to the Inbox tab, `conversationId` to the Messages tab, and `listingId` alone opens the listing detail. A viewing push also carries `listingId`; the viewing wins.
+- Like the other services, the base class does nothing, so tests need no Firebase. `test/push_test.dart` covers the routing rules, the foreground SnackBar, a background tap opening the listing, and a launch tap opening the Inbox.
+
+### Functions (`functions/`, TypeScript, 2nd gen, Node 20, `firebase-functions` v6, `firebase-admin` v13)
+
+| Function | Trigger | Sends when | Recipient | `data` payload |
+|---|---|---|---|---|
+| `onViewingWritten` | `viewings/{viewingId}` written | Created, or `status` changed | `requested`/`cancelled` → seller; `confirmed`/`declined` → buyer | `viewingId`, `listingId` |
+| `onMessageCreated` | `conversations/{cid}/messages/{mid}` created | Every new message | The participant who is not `senderId` | `conversationId`, `listingId` |
+| `onListingPublished` | `listings/{listingId}` written | `status` becomes `published` (not on later edits) | Topic `new_listings` | `listingId` |
+
+Every push has a `notification` (`title`, `body`) and a `data` map of string ids. A user with no saved token is skipped, and a stale or invalid token is logged as a warning instead of failing the trigger. No retries.
+
+> **Note:** The `new_listings` topic includes the seller's own device, so the seller also gets the push for their own listing.
+
+### How to test
+
+```bash
+cd functions && npm install && npm run build && cd ..
+firebase emulators:start --only functions,firestore   # needs Java 21+
+```
+
+Write documents into the emulator (Emulator UI at http://127.0.0.1:4000/firestore, or an Admin SDK script with `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`). Then check the function log for `Sent "…" to <uid>`, `Push to <uid> failed: …`, or `No FCM token for <uid>`. The functions emulator does not emulate FCM. With local Google credentials, the Admin SDK calls the **real** FCM API: a fake token is rejected, and a topic send really goes to devices on `new_listings`.
+
+This was checked in the emulator. A viewing set to `requested` and then `cancelled` went to the seller, `confirmed` went to the buyer, and a status-free edit sent nothing. A buyer's message went to the seller, a user with no token was skipped, and a draft-to-published listing sent once to the topic while a later edit sent nothing.
+
+On a device: sign in on two phones (buyer and seller), request a viewing, then confirm it, and send a message. Background the app to see the system notification and tap it. Publishing a listing should reach every signed-in device.
+
+### Billing status (known limitation)
+
+`property-pulse-csc4360` is on the **Spark** plan (billing not enabled as of 2026-12-13). Deploying Cloud Functions needs **Blaze**, so the functions are **not deployed**. They were checked only in the emulator. Once billing is enabled:
+
+```bash
+firebase deploy --only functions
+```
+
+Until then, no viewing, message, or listing push is delivered on real devices. The client still saves tokens and joins the topic, so a test message from the console (**Messaging → New campaign**, to a token or the `new_listings` topic, with a `listingId` custom data key) checks the SnackBar and the deep links.
+
+The functions request the `nodejs20` runtime as specified. Node 20 is past end of life, so the deploy may warn or need `nodejs22` in `firebase.json` and `functions/package.json`.
