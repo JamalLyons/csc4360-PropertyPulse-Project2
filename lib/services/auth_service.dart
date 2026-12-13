@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_profile.dart';
 import 'profile_service.dart';
+import 'push_service.dart';
 
 /// Handles Firebase Authentication (email/password, password reset, Google Sign-In)
 /// and initializes the corresponding Firestore profile on first sign-in.
@@ -10,11 +11,13 @@ class AuthService {
   AuthService({
     FirebaseAuth? auth,
     ProfileService? profileService,
+    this._pushService,
   })  : _auth = auth ?? FirebaseAuth.instance,
         _profileService = profileService ?? ProfileService();
 
   final FirebaseAuth _auth;
   final ProfileService _profileService;
+  final PushService? _pushService;
   bool _googleInitialized = false;
 
   Stream<User?> authStateChanges() => _auth.authStateChanges();
@@ -99,6 +102,11 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid != null) {
+      // Before signing out: deleting the token needs the user's own access.
+      await (_pushService ?? PushService.instance).stop(uid);
+    }
     if (_googleInitialized) {
       await GoogleSignIn.instance.signOut();
     }
