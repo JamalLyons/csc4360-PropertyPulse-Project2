@@ -172,32 +172,66 @@ flowchart LR
 
 **Trust boundaries.** The client is never trusted for ownership: every write checks `request.auth.uid` against the document's owner field, and fields that set ownership (`sellerId`, `participantIds`, `buyerId`) can't change after creation. Double-booking is prevented by the server-side slot document inside the transaction, not by a client check. Private contact details and push tokens live in an owner-only subcollection, separate from the public profile. Cloud Functions run with the Admin SDK, bypass rules, and only read tokens and send pushes.
 
-## Environment & Setup
+## Setup, run, and test
 
-- **Flutter:** 3.50.0 (channel `stable`)
-- **Dart:** 3.14.0
-- **App directory:** repository root (`csc4360-PropertyPulse-Project2`)
-- **Firebase project:** `property-pulse-csc4360`
-  - Android config: `android/app/google-services.json` (`com.example.property_pulse`)
-  - iOS config: `ios/Runner/GoogleService-Info.plist` (`com.example.propertyPulse`)
-  - FlutterFire options: `lib/firebase_options.dart`
-  - Firestore rules & indexes: `firestore.rules`, `firestore.indexes.json`
-  - Storage rules: `storage.rules`
-
-## Run & Test Commands
+**Tested with:** Flutter 3.50.0 (stable, framework `ab2912035e`), Dart 3.14.0, Java 21 (Homebrew `openjdk@21`), Node 26 locally for the functions (the deploy target is `nodejs20`). The release APK was installed and launched on an **Android 16 (API 36)** emulator. Firebase project: `property-pulse-csc4360`.
 
 ```bash
+git clone https://github.com/JamalLyons/csc4360-PropertyPulse-Project2.git
+cd csc4360-PropertyPulse-Project2
 flutter pub get
-flutter analyze
-flutter test
-flutter run
+flutter analyze          # no issues
+flutter test             # 84 tests pass
+flutter run              # on a connected Android device or emulator
 ```
 
-To deploy Firestore rules, composite indexes, and Storage rules:
+The Firebase client config is committed (`android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`, `lib/firebase_options.dart`). These are public identifiers, not secrets; Firestore and Storage rules do the access control. To point the app at your own project instead, run `flutterfire configure`.
+
+Deploy rules, indexes, and Storage rules (works on Spark):
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
+
+Cloud Functions (build, then run in the emulator; deploying needs Blaze):
+
+```bash
+cd functions && npm install && npm run build && cd ..
+firebase emulators:start --only functions,firestore    # needs Java 21+
+```
+
+Tests use in-memory repositories in `test/support/`, so `flutter test` needs no network or Firebase project.
+
+## Demo accounts and data
+
+The repo contains **no accounts or passwords**. Create synthetic demo users yourself:
+
+1. Run the app, tap **New to PropertyPulse? Create an account**, and create two accounts: one with the **Seller** role and one with **Buyer**. Use addresses you control or a placeholder domain such as `seller.demo@example.com` and `buyer.demo@example.com`, and a password you keep locally. Don't commit it.
+2. Signed in as the seller, tap **New listing** and publish a few made-up homes in one city, each with at least one photo. For example:
+
+   | Title | City | Price | Type | Beds / baths / sqft | Amenities |
+   |---|---|---|---|---|---|
+   | Midtown corner condo | Atlanta | 350000 | Condo | 2 / 2 / 1100 | Parking, Gym, Balcony |
+   | Inman Park bungalow | Atlanta | 420000 | House | 3 / 2 / 1600 | Parking, Hardwood floors |
+   | Westside loft | Atlanta | 365000 | Condo | 2 / 2 / 1150 | Gym, Central air |
+
+   Add coordinates (for example `33.78, -84.38`) to try the distance part of the ranking.
+3. Signed in as the buyer: search Atlanta, save two listings and compare them, request a viewing, and message the seller. Switch back to the seller to confirm the viewing in **Inbox**.
+4. The comparable ranking's quality score always uses the built-in synthetic set, so it works without any of the data above.
+
+Use only invented names, addresses, and photos you have rights to.
+
+## APK
+
+- **Download:** the `app-release.apk` asset on the repository's [GitHub release](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/releases) (v1.0.0).
+- **Build it yourself:** `flutter build apk --release` writes `build/app/outputs/flutter-apk/app-release.apk` (about 57 MB, version `1.0.0+1`, application id `com.example.property_pulse`).
+- **Signing:** the project has **no release keystore**. `android/app/build.gradle.kts` signs release builds with the local **debug key**. The APK installs and runs, but it isn't suitable for the Play Store, and an APK built on another machine has a different signature, so it won't install over this one without uninstalling first. No keystore is committed.
+
+Install on a device:
+
+1. Copy the APK to the phone, or connect it with USB debugging on.
+2. With USB: `adb install -r app-release.apk`. Without: open the file on the phone and allow **Install unknown apps** for the file manager or browser when asked.
+3. Open **property_pulse**, register, and allow notifications when asked (Android 13+).
 
 ## Feature notes
 
