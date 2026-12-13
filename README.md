@@ -274,14 +274,13 @@ Install on a device:
 
 ## Team and feature credit
 
-> [!NOTE]
-> TODO: fill in each member's name and their role on each feature. The "Opened by" and "Merged by" columns come from GitHub and only show who pressed the buttons, not who designed, built, or tested the feature.
-
 | Member | GitHub | Role |
 |---|---|---|
-| TODO: name | [@JamalLyons](https://github.com/JamalLyons) | TODO |
-| TODO: name | arahman-25 | TODO |
-| TODO: name | TODO | TODO |
+| Jamal Lyons | [@JamalLyons](https://github.com/JamalLyons) | Backend Systems |
+| arahman-25 | [@arahman-25](https://github.com/arahman-25) | Frontend/UI |
+
+> [!NOTE]
+> The "Opened by" and "Merged by" columns come from GitHub and only show who pressed the buttons, not who designed, built, or tested the feature. TODO: fill in "Built by" for each feature.
 
 | Feature | PR | Merge commit | Opened by | Merged by | Built by (TODO) |
 |---|---|---|---|---|---|
