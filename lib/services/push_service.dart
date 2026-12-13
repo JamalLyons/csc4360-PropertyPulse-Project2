@@ -6,6 +6,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 /// Topic every signed-in user joins; new published listings are sent to it.
 const String kNewListingsTopic = 'new_listings';
 
+/// Screen a tapped push opens.
+enum PushDestination { listing, viewings, messages, none }
+
 /// The parts of a push the app uses.
 class PushMessage {
   const PushMessage({this.title = '', this.body = '', this.data = const {}});
@@ -13,6 +16,23 @@ class PushMessage {
   final String title;
   final String body;
   final Map<String, dynamic> data;
+
+  String? get listingId => _id('listingId');
+  String? get viewingId => _id('viewingId');
+  String? get conversationId => _id('conversationId');
+
+  /// A viewing push also carries its listing id, so the viewing wins.
+  PushDestination get destination {
+    if (viewingId != null) return PushDestination.viewings;
+    if (conversationId != null) return PushDestination.messages;
+    if (listingId != null) return PushDestination.listing;
+    return PushDestination.none;
+  }
+
+  String? _id(String key) {
+    final value = data[key];
+    return value is String && value.isNotEmpty ? value : null;
+  }
 
   factory PushMessage.fromRemote(RemoteMessage message) => PushMessage(
     title: message.notification?.title ?? '',
@@ -33,6 +53,12 @@ class PushService {
 
   /// Pushes that arrive while the app is open (no system notification shows).
   Stream<PushMessage> get onForeground => const Stream.empty();
+
+  /// Notifications tapped while the app was in the background.
+  Stream<PushMessage> get onOpened => const Stream.empty();
+
+  /// The notification tapped to launch the app from terminated, if any.
+  Future<PushMessage?> initialMessage() async => null;
 }
 
 /// Saves the FCM token to `users/{uid}/private/fcm` and keeps it current.
@@ -68,6 +94,16 @@ class FirebasePushService extends PushService {
   @override
   Stream<PushMessage> get onForeground =>
       FirebaseMessaging.onMessage.map(PushMessage.fromRemote);
+
+  @override
+  Stream<PushMessage> get onOpened =>
+      FirebaseMessaging.onMessageOpenedApp.map(PushMessage.fromRemote);
+
+  @override
+  Future<PushMessage?> initialMessage() async {
+    final message = await _messaging.getInitialMessage();
+    return message == null ? null : PushMessage.fromRemote(message);
+  }
 
   Future<void> _saveToken(String uid, String token) {
     return _db
