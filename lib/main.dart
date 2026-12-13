@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
+import 'services/analytics_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  AnalyticsService.instance = FirebaseAnalyticsService();
   runApp(const PropertyPulseApp());
 }
