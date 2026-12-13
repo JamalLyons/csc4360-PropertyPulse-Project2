@@ -1,14 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/saved_listing.dart';
+import 'analytics_service.dart';
 import 'saved_repository.dart';
 
 /// Saves and unsaves listings on the signed-in user's shortlist.
 class SavedService {
-  SavedService({SavedRepository? repository, FirebaseFirestore? firestore})
-      : _repository = repository ?? FirestoreSavedRepository(firestore);
+  SavedService({
+    SavedRepository? repository,
+    FirebaseFirestore? firestore,
+    AnalyticsService? analytics,
+  })  : _repository = repository ?? FirestoreSavedRepository(firestore),
+        _analytics = analytics ?? AnalyticsService.instance;
 
   final SavedRepository _repository;
+  final AnalyticsService _analytics;
 
   Stream<List<SavedListing>> watchSaved(String uid) =>
       _repository.watchSaved(uid);
@@ -16,8 +22,10 @@ class SavedService {
   Stream<bool> watchIsSaved(String uid, String listingId) =>
       _repository.watchIsSaved(uid, listingId);
 
-  Future<void> save(String uid, String listingId) =>
-      _repository.save(uid, listingId);
+  Future<void> save(String uid, String listingId) async {
+    await _repository.save(uid, listingId);
+    _analytics.listingSaved(listingId);
+  }
 
   Future<void> unsave(String uid, String listingId) =>
       _repository.remove(uid, listingId);

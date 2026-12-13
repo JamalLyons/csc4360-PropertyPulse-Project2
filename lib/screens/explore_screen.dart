@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/listing.dart';
 import '../models/listing_search.dart';
 import '../models/user_profile.dart';
+import '../services/analytics_service.dart';
 import '../services/listing_service.dart';
 import '../services/messaging_service.dart';
 import '../services/saved_service.dart';
@@ -97,6 +98,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     setState(() {
       _filterError = plan.validationError;
       if (plan.validationError == null) {
+        AnalyticsService.instance.searchPerformed(
+          city: filters.city.trim(),
+          propertyType: filters.propertyType?.name ?? 'any',
+          amenityCount: filters.amenities.length,
+          hasPriceFilter: minPrice != null || maxPrice != null,
+        );
         _filters = filters;
         _showMine = false;
         _subscribe();
@@ -232,6 +239,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         _ListingCard(
                           listing: listing,
                           onTap: () {
+                            AnalyticsService.instance.listingViewed(
+                              listing.id,
+                              source: _showMine ? 'my_listings' : 'explore',
+                            );
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (context) => ListingDetailScreen(
