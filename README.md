@@ -276,6 +276,31 @@ Install on a device:
 - **Repository + in-memory fakes** instead of a state-management package. More files, but 84 tests run without Firebase.
 - **Client-side amenity filtering** avoids a composite index per amenity combination, at the cost of reading extra documents.
 
+## Team and feature credit
+
+> [!NOTE]
+> TODO: fill in each member's name and their role on each feature. The "Opened by" and "Merged by" columns come from GitHub and only show who pressed the buttons, not who designed, built, or tested the feature.
+
+| Member | GitHub | Role |
+|---|---|---|
+| TODO: name | [@JamalLyons](https://github.com/JamalLyons) | TODO |
+| TODO: name | arahman-25 | TODO |
+| TODO: name | TODO | TODO |
+
+| Feature | PR | Merge commit | Opened by | Merged by | Built by (TODO) |
+|---|---|---|---|---|---|
+| Week 1: auth, profiles, theme, rules | [#1](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/1) | `f607681` | JamalLyons | arahman-25 | TODO |
+| Listings, photo upload, multi-filter search | [#3](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/3) | `c56e86c` | JamalLyons | JamalLyons | TODO |
+| Atomic viewing slots | [#4](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/4) | `e479aa4` | JamalLyons | JamalLyons | TODO |
+| Comparable-property ranking | [#5](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/5) | `55131c3` | JamalLyons | JamalLyons | TODO |
+| Saved & Compare | [#6](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/6) | `c9c6e08` | JamalLyons | JamalLyons | TODO |
+| Messaging | [#7](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/7) | `bc9ab8f` | JamalLyons | arahman-25 | TODO |
+| Analytics, Crashlytics, Remote Config | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) | `cd1a25b` | JamalLyons | JamalLyons | TODO |
+| FCM push and Cloud Functions | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) | `2920335` | JamalLyons | JamalLyons | TODO |
+| Release prep (this README, APK) | release-prep PR | — | JamalLyons | — | TODO |
+
+AI assistance for each PR is disclosed in [AI_Usage_Log.md](AI_Usage_Log.md).
+
 ## Feature notes
 
 Implementation notes per feature, written when each PR merged.
