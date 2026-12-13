@@ -4,6 +4,7 @@ import '../models/listing.dart';
 import '../models/saved_listing.dart';
 import '../models/user_profile.dart';
 import '../services/listing_service.dart';
+import '../services/messaging_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'compare_screen.dart';
@@ -18,6 +19,7 @@ class SavedScreen extends StatefulWidget {
     required this.savedService,
     required this.listingService,
     this.viewingService,
+    this.messagingService,
   });
 
   final String currentUserUid;
@@ -25,6 +27,7 @@ class SavedScreen extends StatefulWidget {
   final SavedService savedService;
   final ListingService listingService;
   final ViewingService? viewingService;
+  final MessagingService? messagingService;
 
   @override
   State<SavedScreen> createState() => _SavedScreenState();
@@ -178,6 +181,7 @@ class _SavedScreenState extends State<SavedScreen> {
           role: widget.role ?? UserRole.buyer,
           listingService: widget.listingService,
           viewingService: widget.viewingService,
+          messagingService: widget.messagingService,
           savedService: widget.savedService,
         ),
       ),

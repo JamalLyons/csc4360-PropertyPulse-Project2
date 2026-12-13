@@ -4,6 +4,7 @@ import '../models/listing.dart';
 import '../models/listing_search.dart';
 import '../models/user_profile.dart';
 import '../services/listing_service.dart';
+import '../services/messaging_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'listing_detail_screen.dart';
@@ -17,6 +18,7 @@ class ExploreScreen extends StatefulWidget {
     required this.role,
     required this.listingService,
     this.viewingService,
+    this.messagingService,
     this.savedService,
     this.pickImage,
   });
@@ -25,6 +27,7 @@ class ExploreScreen extends StatefulWidget {
   final UserRole? role;
   final ListingService listingService;
   final ViewingService? viewingService;
+  final MessagingService? messagingService;
   final SavedService? savedService;
   final PickListingImage? pickImage;
 
@@ -237,6 +240,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   role: widget.role ?? UserRole.buyer,
                                   listingService: widget.listingService,
                                   viewingService: widget.viewingService,
+                                  messagingService: widget.messagingService,
                                   savedService: widget.savedService,
                                   pickImage: widget.pickImage,
                                 ),

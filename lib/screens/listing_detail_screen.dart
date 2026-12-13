@@ -4,10 +4,13 @@ import '../models/listing.dart';
 import '../models/listing_search.dart';
 import '../models/user_profile.dart';
 import '../models/viewing.dart';
+import '../models/conversation.dart';
 import '../services/listing_service.dart';
+import '../services/messaging_service.dart';
 import '../services/saved_service.dart';
 import '../services/viewing_service.dart';
 import 'comparable_properties_screen.dart';
+import 'conversation_screen.dart';
 import 'listing_form_screen.dart';
 
 /// Read-only listing. Owners can edit, publish, and archive.
@@ -21,6 +24,7 @@ class ListingDetailScreen extends StatelessWidget {
     this.pickImage,
     this.viewingService,
     this.savedService,
+    this.messagingService,
     this.now,
   });
 
@@ -31,6 +35,7 @@ class ListingDetailScreen extends StatelessWidget {
   final PickListingImage? pickImage;
   final ViewingService? viewingService;
   final SavedService? savedService;
+  final MessagingService? messagingService;
   final DateTime Function()? now;
 
   bool _owns(Listing listing) =>
@@ -68,6 +73,35 @@ class ListingDetailScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _messageSeller(BuildContext context, Listing listing) async {
+    final service = messagingService!;
+    try {
+      final conversationId = await service.openForListing(
+        currentUserUid: currentUserUid,
+        listing: listing,
+      );
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => ConversationScreen(
+            conversationId: conversationId,
+            currentUserUid: currentUserUid,
+            messagingService: service,
+          ),
+        ),
+      );
+    } on MessagingPermissionException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the conversation.')),
+      );
     }
   }
 
@@ -193,6 +227,17 @@ class ListingDetailScreen extends StatelessWidget {
                         },
                         icon: const Icon(Icons.leaderboard_outlined),
                         label: const Text('Rank comparable properties'),
+                      ),
+                    ],
+                    if (messagingService != null &&
+                        listing.status == ListingStatus.published &&
+                        listing.sellerId != currentUserUid) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        key: const Key('message-seller'),
+                        onPressed: () => _messageSeller(context, listing),
+                        icon: const Icon(Icons.forum_outlined),
+                        label: const Text('Message seller'),
                       ),
                     ],
                     if (_owns(listing)) ...[
