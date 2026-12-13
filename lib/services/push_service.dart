@@ -51,6 +51,10 @@ class PushService {
   /// Called after sign-in: asks for permission and saves this device's token.
   Future<void> start(String uid) async {}
 
+  /// Called before sign-out, while [uid] can still write its own documents:
+  /// removes this device's token so the next user does not get [uid]'s pushes.
+  Future<void> stop(String uid) async {}
+
   /// Pushes that arrive while the app is open (no system notification shows).
   Stream<PushMessage> get onForeground => const Stream.empty();
 
@@ -92,6 +96,19 @@ class FirebasePushService extends PushService {
   }
 
   @override
+  Future<void> stop(String uid) async {
+    await _tokenRefresh?.cancel();
+    _tokenRefresh = null;
+    // Each step runs on its own so one failure does not skip the rest.
+    // The token document goes first: the owner-only rule blocks it after
+    // sign-out, and it is what the Cloud Functions read.
+    await _quietly(() => _tokenDoc(uid).delete());
+    await _quietly(() => _messaging.unsubscribeFromTopic(kNewListingsTopic));
+    // ignore: deprecated_member_use
+    await _quietly(_messaging.deleteToken);
+  }
+
+  @override
   Stream<PushMessage> get onForeground =>
       FirebaseMessaging.onMessage.map(PushMessage.fromRemote);
 
@@ -105,12 +122,18 @@ class FirebasePushService extends PushService {
     return message == null ? null : PushMessage.fromRemote(message);
   }
 
-  Future<void> _saveToken(String uid, String token) {
-    return _db
-        .collection('users')
-        .doc(uid)
-        .collection('private')
-        .doc('fcm')
-        .set({'token': token, 'updatedAt': FieldValue.serverTimestamp()});
+  DocumentReference<Map<String, dynamic>> _tokenDoc(String uid) =>
+      _db.collection('users').doc(uid).collection('private').doc('fcm');
+
+  Future<void> _saveToken(String uid, String token) => _tokenDoc(
+    uid,
+  ).set({'token': token, 'updatedAt': FieldValue.serverTimestamp()});
+
+  Future<void> _quietly(Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (_) {
+      // Best effort, like start().
+    }
   }
 }

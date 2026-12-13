@@ -241,7 +241,7 @@ Install on a device:
 - **Only tested on Android.** The release APK was installed and launched on an Android 16 (API 36) emulator: the Explore screen loaded and the notification permission prompt appeared. iOS has config files but was never built, and push on iOS would also need an APNs key.
 - **Security rules weren't run against the emulator.** They compile (`firebase deploy --only firestore:rules --dry-run`) and match the client tests, but there is no `@firebase/rules-unit-testing` suite.
 - **Search does part of the work on the phone.** Firestore filters by city, type, price range, and the first amenity. Extra amenities are checked on the device, and the comparable ranking reads every published listing. Fine for a demo; slow for thousands of listings.
-- **One push token per user, kept after sign-out.** `users/{uid}/private/fcm` keeps only the latest device, and sign-out doesn't delete the token. Two people who use the same phone one after the other can each get the other's pushes. Tracked in [#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12).
+- **One push token per user.** `users/{uid}/private/fcm` keeps only the latest device, so someone signed in on two phones gets pushes on the newer one only. Sign-out deletes the token, leaves `new_listings`, and resets the device's FCM token, so the next user on a shared phone doesn't get the last user's pushes ([#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12)).
 - **Placeholder app identity.** The application id is `com.example.property_pulse` and the launcher label is `property_pulse`.
 
 ## Post-release backlog
@@ -252,7 +252,6 @@ Install on a device:
 |---|---|---|
 | Google Sign-In tied to one machine's debug SHA-1 | Builds from other machines can't use Google Sign-In | Register each builder's SHA-1, or use one shared upload key |
 | Debug-signed release | Can't publish; reinstall conflicts across machines | Create an upload keystore kept out of Git (`key.properties` in `.gitignore`) |
-| Token kept after sign-out ([#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12)) | Wrong user can receive pushes on a shared phone | Delete `private/fcm`, call `deleteToken`, and leave the topic on sign-out |
 | No rules unit tests | Rule regressions go unnoticed | Add `@firebase/rules-unit-testing` cases for listings, viewings, and messages |
 | Week 1 AI-log row has `todo` cells | Incomplete AI disclosure for PR #1 | The Week 1 author fills in what was accepted and how it was checked |
 
