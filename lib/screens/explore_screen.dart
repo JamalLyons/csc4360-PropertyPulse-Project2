@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/listing.dart';
@@ -180,17 +181,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: StreamBuilder<List<Listing>>(
               stream: _results,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
-                  final message = error is ListingValidationException
-                      ? error.message
-                      : 'Search failed. Check the filters and try again.';
-                  return _MessagePane(message: message);
-                }
-                if (!snapshot.hasData) {
+                final error = snapshot.hasError ? snapshot.error : null;
+                if (error == null && !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final listings = snapshot.data!;
+                final listings =
+                    error == null ? snapshot.data! : const <Listing>[];
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                   children: [
@@ -228,7 +224,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                       const SizedBox(height: 12),
                     ],
-                    if (listings.isEmpty)
+                    if (error != null)
+                      _SearchErrorPane(
+                        message: _searchErrorMessage(error),
+                        onRetry: () => setState(_subscribe),
+                      )
+                    else if (listings.isEmpty)
                       _MessagePane(
                         message: _showMine
                             ? 'You have no listings yet. Create one to publish it to search.'
@@ -499,6 +500,59 @@ class _ImageFallback extends StatelessWidget {
       height: height,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: const Icon(Icons.home_outlined),
+    );
+  }
+}
+
+/// User-facing text for a failed listings stream. Logs the raw error so the
+/// Firestore status code shows up in `flutter run` and logcat output.
+String _searchErrorMessage(Object error) {
+  if (error is ListingValidationException) return error.message;
+  debugPrint('Listing search failed: $error');
+  if (error is FirebaseException) {
+    switch (error.code) {
+      case 'permission-denied':
+      case 'unauthenticated':
+        return 'Listings are unavailable for this account right now. '
+            'Sign out and back in, then try again. (${error.code})';
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return "Can't reach the server. Check your connection and try again. "
+            '(${error.code})';
+      default:
+        return 'Search failed. Clear the filters or try again. (${error.code})';
+    }
+  }
+  return 'Search failed. Clear the filters or try again.';
+}
+
+class _SearchErrorPane extends StatelessWidget {
+  const _SearchErrorPane({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: [
+          Text(
+            message,
+            key: const Key('listing-error-message'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('retry-search'),
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
+      ),
     );
   }
 }
