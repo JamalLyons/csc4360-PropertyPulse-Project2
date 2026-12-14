@@ -205,7 +205,7 @@ Tests use in-memory repositories in `test/support/`, so `flutter test` needs no 
 
 ## Demo accounts and data
 
-The repo contains **no accounts or passwords**. Create synthetic demo users yourself:
+The repo contains **no accounts or passwords**. The live project already has two synthetic demo accounts, `seller.demo@example.com` (Seller) and `buyer.demo@example.com` (Buyer); the team shares their password privately. They hold five invented Atlanta listings (one priced as an outlier), a saved pair, a confirmed viewing, and a short message thread. To start fresh instead, create your own synthetic users:
 
 1. Run the app, tap **New to PropertyPulse? Create an account**, and create two accounts: one with the **Seller** role and one with **Buyer**. Use addresses you control or a placeholder domain such as `seller.demo@example.com` and `buyer.demo@example.com`, and a password you keep locally. Don't commit it.
 2. Signed in as the seller, tap **New listing** and publish a few made-up homes in one city, each with at least one photo. For example:
