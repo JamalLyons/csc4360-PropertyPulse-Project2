@@ -24,7 +24,7 @@ PropertyPulse keeps listings, viewings, and messages in one app. A viewing time 
 - **Team and time:** a small student team over four weeks (Nov 28 – Dec 13, 2026), with weekly milestones.
 - **Platform:** Android first. The iOS config exists but was not tested.
 - **Backend:** Firebase only (Auth, Firestore, Storage, FCM, Cloud Functions, Remote Config, Analytics, Crashlytics). No custom server.
-- **Cost:** the project stays on the free **Spark** plan on purpose. Cloud Functions need Blaze (billing) to deploy, so they are verified in the emulator instead of deployed (see [Limitations](#limitations)).
+- **Cost:** the project is on the **Blaze** plan because Cloud Functions need it to deploy. At demo traffic the usage stays inside the free tier.
 - **Firestore queries:** one range filter (price) and one `array-contains` (first amenity) per query. Other filters run on the device.
 - **AI logic:** the course requires an explainable result, a named metric, a baseline, and inputs the user can change. No chatbot ranking and no trained model.
 - **Privacy:** only synthetic demo data. No real people, addresses, or credentials in the repo.
@@ -40,7 +40,7 @@ PropertyPulse keeps listings, viewings, and messages in one app. A viewing time 
 | Comparable-property ranking with a price/distance baseline and nDCG@5 | Price estimates (valuation model) |
 | Saved listings and side-by-side compare (up to 3) | Shared shortlists |
 | Buyer-to-seller messaging with read state and blocking | Attachments, typing indicators, group chats |
-| Analytics funnel, Crashlytics, two Remote Config flags | A/B tests |
+| Analytics funnel, Crashlytics, three Remote Config flags | A/B tests |
 | FCM push (topic, foreground alert, deep links) and three Firestore-triggered Cloud Functions (emulator only) | Email or SMS notifications |
 
 ## Measured outcome
@@ -138,7 +138,7 @@ flowchart LR
 | Remote Config flags | Explore banner, listing detail | `RemoteConfigService` | — | `remote_config_test.dart` | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) |
 | Crashlytics | Profile (debug test crash) | `CrashService` | — | `widget_test.dart` | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) |
 | Push notifications | `main_shell.dart` (SnackBar, deep links) | `PushService` | `users/{uid}/private/fcm`, topic `new_listings` | `push_test.dart` | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) |
-| Cloud Functions | — | `functions/src/*.ts` | Triggers on `viewings`, `conversations/*/messages`, `listings` | Emulator only | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) |
+| Cloud Functions | — | `functions/src/*.ts` | Triggers on `viewings`, `conversations/*/messages`, `listings` | Deployed; checked on the emulator device | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) |
 
 ## Firebase services
 
@@ -148,10 +148,10 @@ flowchart LR
 | Cloud Firestore | All app data (below) | Console → **Firestore Database → Data**: create a listing or request a viewing and watch the documents appear. |
 | Cloud Storage | Listing photos | Console → **Storage** → `listings/{sellerId}/{listingId}/`. The listing form shows upload progress, and **Force the next upload to fail** demonstrates the failure path. |
 | Cloud Messaging (FCM) | Topic `new_listings`, per-user pushes, deep links | Console → **Messaging → New campaign → Notification**. Target the topic `new_listings`, or a token from `users/{uid}/private/fcm`, and add custom data `listingId` or `viewingId`. With the app open you get a SnackBar; in the background, tap the notification to deep-link. |
-| Cloud Functions | `onViewingWritten`, `onMessageCreated`, `onListingPublished` | Not deployed by design (Spark plan, no billing). Run `firebase emulators:start --only functions,firestore` and watch the function logs in the Emulator UI at http://127.0.0.1:4000. |
-| Remote Config | `show_comparable_ranking`, `seasonal_banner_text` | Console → **Remote Config**: change a value and **Publish**. The app updates in real time without a restart. |
+| Cloud Functions | `onViewingWritten`, `onMessageCreated`, `onListingPublished` | Deployed to `us-central1` (Blaze plan). Publish a listing, request or confirm a viewing, or send a message, then check Console → **Functions → Logs** (or `firebase functions:log`). |
+| Remote Config | `show_comparable_ranking`, `seasonal_banner_text`, `show_crash_test` | Console → **Remote Config**: change a value and **Publish**. The app updates in real time without a restart (for example, type a `seasonal_banner_text` and watch the Explore banner appear). |
 | Analytics | Search → view → save → request → confirm funnel | Run `adb shell setprop debug.firebase.analytics.app com.example.property_pulse`, then check Console → **Analytics → DebugView**. Funnel report: **Analytics → Funnels**. |
-| Crashlytics | Fatal Flutter and async errors | Profile tab → **Send test crash** (debug builds only), reopen the app, then check Console → **Crashlytics**. |
+| Crashlytics | Fatal Flutter and async errors | Profile tab → **Send test crash** (always in debug builds; in the release APK while the Remote Config flag `show_crash_test` is `true`). Reopen the app so the report uploads, then check Console → **Crashlytics**. |
 
 ## Data model and trust boundaries
 
@@ -187,17 +187,18 @@ flutter run              # on a connected Android device or emulator
 
 The Firebase client config is committed (`android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`, `lib/firebase_options.dart`). These are public identifiers, not secrets; Firestore and Storage rules do the access control. To point the app at your own project instead, run `flutterfire configure`.
 
-Deploy rules, indexes, and Storage rules (works on Spark):
+Deploy rules, indexes, and Storage rules:
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
 
-Cloud Functions (build, then run in the emulator; they are not deployed):
+Cloud Functions (deployed on the Blaze plan; the emulator works for local checks):
 
 ```bash
 cd functions && npm install && npm run build && cd ..
-firebase emulators:start --only functions,firestore    # needs Java 21+
+firebase deploy --only functions
+firebase emulators:start --only functions,firestore    # optional, needs Java 21+
 ```
 
 Tests use in-memory repositories in `test/support/`, so `flutter test` needs no network or Firebase project.
@@ -235,11 +236,10 @@ Install on a device:
 
 ## Limitations
 
-- **Cloud Functions aren't deployed, by choice.** Deploying needs the Blaze plan and a billing account, which this course project doesn't set up. All three triggers are verified in the Firestore + Functions emulator, so on real devices viewing, message, and new-listing pushes are **not delivered**. Console test messages still exercise the SnackBar and deep links.
 - **Release APK is signed with the debug key** (no release keystore exists). See [APK](#apk).
 - **Google Sign-In depends on the build machine's key.** The Google provider is enabled, and the SHA-1 of the debug key that signed the release APK is registered on the Firebase Android app, so that APK can use Google Sign-In. An APK built on another machine is signed with a different debug key. Add that machine's SHA-1 in **Project settings → Your apps**, or Google Sign-In there fails with `DEVELOPER_ERROR`. Email/password works everywhere. Google Sign-In was not tried on the emulator (no Google account on it).
-- **Only tested on Android.** The release APK was installed and launched on an Android 16 (API 36) emulator: the Explore screen loaded and the notification permission prompt appeared. iOS has config files but was never built, and push on iOS would also need an APNs key.
-- **Security rules weren't run against the emulator.** They compile (`firebase deploy --only firestore:rules --dry-run`) and match the client tests, but there is no `@firebase/rules-unit-testing` suite.
+- **Only tested on Android.** On 2026-12-13 the release APK was walked through end to end on an Android 16 (API 36) emulator against the live project: sign-up for both roles, listing publish with three photo uploads plus the forced upload failure, multi-filter search, save and compare, comparable ranking, viewing request, double-booking refusal, seller confirm, messaging both ways, block and unblock, the `new_listings` push, a live Remote Config change, and a test crash. iOS has config files but was never built, and push on iOS would also need an APNs key.
+- **No rules unit tests.** The rules are deployed and were exercised from the app and with signed-in REST calls (a blocked user's message is refused, a free slot is readable), but there is no `@firebase/rules-unit-testing` suite. The in-memory fakes can't catch rule bugs: the walkthrough found that viewing booking was denied on real Firestore because the slot read rule dereferenced a missing document. That is fixed in `firestore.rules`.
 - **Search does part of the work on the phone.** Firestore filters by city, type, price range, and the first amenity. Extra amenities are checked on the device, and the comparable ranking reads every published listing. Fine for a demo; slow for thousands of listings.
 - **One push token per user.** `users/{uid}/private/fcm` keeps only the latest device, so someone signed in on two phones gets pushes on the newer one only. Sign-out deletes the token, leaves `new_listings`, and resets the device's FCM token, so the next user on a shared phone doesn't get the last user's pushes ([#12](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/issues/12)).
 - **Placeholder app identity.** The application id is `com.example.property_pulse` and the launcher label is `property_pulse`.
@@ -253,7 +253,6 @@ Install on a device:
 | Google Sign-In tied to one machine's debug SHA-1 | Builds from other machines can't use Google Sign-In | Register each builder's SHA-1, or use one shared upload key |
 | Debug-signed release | Can't publish; reinstall conflicts across machines | Create an upload keystore kept out of Git (`key.properties` in `.gitignore`) |
 | No rules unit tests | Rule regressions go unnoticed | Add `@firebase/rules-unit-testing` cases for listings, viewings, and messages |
-| Week 1 AI-log row has `todo` cells | Incomplete AI disclosure for PR #1 | The Week 1 author fills in what was accepted and how it was checked |
 
 ### Next experiments
 
@@ -266,9 +265,9 @@ Install on a device:
 
 - **On-device ranking instead of a Cloud Function or an LLM.** Explainable, free, and testable offline, but it reads every published listing, and the weights are hand-set.
 - **Deterministic ids** (`{listingId}_{buyerId}` threads, `{listingId}_{startMillis}` slots). One thread per buyer and listing, and no double-booking without a server, but a buyer can't have two separate threads about one listing.
-- **In-app notification documents and FCM pushes** both exist. The documents work on Spark; the pushes need deployed Functions. The cost is two notification paths to keep in sync.
+- **In-app notification documents and FCM pushes** both exist. The documents work without Functions; the pushes come from the deployed Functions. The cost is two notification paths to keep in sync.
 - **Self-chosen roles.** Users pick Buyer or Seller at sign-up and can switch on their Profile. Any account can sell, so a role switch grants nothing new. A seller who switches to Buyer can no longer edit or archive their listings until they switch back.
-- **Repository + in-memory fakes** instead of a state-management package. More files, but 84 tests run without Firebase.
+- **Repository + in-memory fakes** instead of a state-management package. More files, but 87 tests run without Firebase.
 - **Client-side amenity filtering** avoids a composite index per amenity combination, at the cost of reading extra documents.
 
 ## Team and feature credit
@@ -374,16 +373,17 @@ The standard reports take up to 24 hours.
 |---|---|---|---|
 | `show_comparable_ranking` | Boolean | `true` | Shows the **Rank comparable properties** button on a published listing |
 | `seasonal_banner_text` | String | empty | Shows a banner at the top of Explore; empty hides it |
+| `show_crash_test` | Boolean | `false` | Shows **Send test crash** on your own Profile in release builds (debug builds always show it) |
 
 - The app fetches on startup with a 10 s timeout and a 1-minute `minimumFetchInterval`. Startup does not wait for the fetch. If the fetch fails or the device is offline, the in-app defaults stay.
 - The app listens to `onConfigUpdated` (real-time Remote Config). A published change is activated and the screens rebuild without a restart, usually within a few seconds. If real-time updates are blocked, restart the app after a minute to pick up the change.
-- To toggle: **Remote Config** in the console, add both parameters with the names and types above (once), change a value, then **Publish changes**. For example set `seasonal_banner_text` to `Spring open houses this weekend`, or set `show_comparable_ranking` to `false` while a listing is open.
+- To toggle: **Remote Config** in the console, the three parameters above are already published, change a value, then **Publish changes**. For example set `seasonal_banner_text` to `Spring open houses this weekend`, or set `show_comparable_ranking` to `false` while a listing is open.
 
 #### Crashlytics (`lib/services/crash_service.dart`)
 
 - `FlutterError.onError` records Flutter framework errors as fatal, and `PlatformDispatcher.instance.onError` records uncaught async errors.
 - The Android build applies the `com.google.firebase.crashlytics` Gradle plugin (`android/settings.gradle.kts`, `android/app/build.gradle.kts`) so native stack traces are symbolicated.
-- **Send test crash** is at the bottom of your own Profile tab in debug builds only (`kDebugMode`). It calls `FirebaseCrashlytics.instance.crash()`, which closes the app. Reopen the app so the report is sent, then check **Crashlytics** in the console (it can take a few minutes the first time).
+- **Send test crash** is at the bottom of your own Profile tab. Debug builds always show it; release builds show it while `show_crash_test` is `true`, so the release APK can demo Crashlytics. It calls `FirebaseCrashlytics.instance.crash()`, which closes the app. Reopen the app so the report is sent, then check **Crashlytics** in the console (it can take a few minutes the first time).
 - Debug builds are not obfuscated, so Dart frames are readable as-is. For an obfuscated release build, keep the symbols and upload them so Crashlytics can deobfuscate:
 
 ```bash
@@ -411,11 +411,11 @@ The app id is `mobilesdk_app_id` from `android/app/google-services.json`.
 |---|---|---|---|---|
 | `onViewingWritten` | `viewings/{viewingId}` written | Created, or `status` changed | `requested`/`cancelled` → seller; `confirmed`/`declined` → buyer | `viewingId`, `listingId` |
 | `onMessageCreated` | `conversations/{cid}/messages/{mid}` created | Every new message | The participant who is not `senderId` | `conversationId`, `listingId` |
-| `onListingPublished` | `listings/{listingId}` written | `status` becomes `published` (not on later edits) | Topic `new_listings` | `listingId` |
+| `onListingPublished` | `listings/{listingId}` written | `status` becomes `published` (not on later edits) | Topic `new_listings` | `listingId`, `sellerId` |
 
 Every push has a `notification` (`title`, `body`) and a `data` map of string ids. A user with no saved token is skipped, and a stale or invalid token is logged as a warning instead of failing the trigger. No retries.
 
-> **Note:** The `new_listings` topic includes the seller's own device, so the seller also gets the push for their own listing.
+> **Note:** The `new_listings` topic includes the seller's own device. The push carries `sellerId`, and the app skips the in-app alert when it is the signed-in user's own listing.
 
 #### How to test
 
@@ -430,14 +430,14 @@ This was checked in the emulator. A viewing set to `requested` and then `cancell
 
 On a device: sign in on two phones (buyer and seller), request a viewing, then confirm it, and send a message. Background the app to see the system notification and tap it. Publishing a listing should reach every signed-in device.
 
-#### Billing status (by design)
+#### Deployment
 
-`property-pulse-csc4360` stays on the free **Spark** plan. Deploying Cloud Functions needs **Blaze** and a billing account, which this course project doesn't set up, so the functions are **not deployed**. They are verified in the emulator. The dependency upgrade in PR #10 (`firebase-functions` 7, `firebase-admin` 14) was rechecked there too. If billing is ever enabled:
+`property-pulse-csc4360` is on the **Blaze** plan, and all three functions are deployed to `us-central1`:
 
 ```bash
 firebase deploy --only functions
 ```
 
-Without a deploy, no viewing, message, or listing push is delivered on real devices. The client still saves tokens and joins the topic, so a test message from the console (**Messaging → New campaign**, to a token or the `new_listings` topic, with a `listingId` custom data key) checks the SnackBar and the deep links.
+On 2026-12-13 a listing published from the app reached the `new_listings` topic as an in-app SnackBar, and viewing and message writes from the app ran their triggers with no errors in `firebase functions:log`.
 
 The functions declare the `nodejs22` runtime because `firebase-admin` 14 requires Node 22 or newer.
