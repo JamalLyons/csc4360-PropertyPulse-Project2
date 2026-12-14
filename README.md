@@ -2,6 +2,7 @@
 
 > [!IMPORTANT]
 > **For grading:**
+> - **Demo video (20–25 min):** [Google Drive](https://drive.google.com/drive/folders/1s7lXpopkneIfUiI2jqea589kze1o2hjc?usp=sharing)
 > - **Slide deck:** [PropertyPulse_Final_Demo.pptx](PropertyPulse_Final_Demo.pptx)
 > - **APK:** [GitHub release v1.0.0](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/releases/tag/v1.0.0)
 > - **AI usage log:** [AI_Usage_Log.md](AI_Usage_Log.md)
