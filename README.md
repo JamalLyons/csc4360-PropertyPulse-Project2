@@ -1,5 +1,11 @@
 # PropertyPulse
 
+> [!IMPORTANT]
+> **For grading:**
+> - **Slide deck:** [PropertyPulse_Final_Demo.pptx](PropertyPulse_Final_Demo.pptx)
+> - **APK:** [GitHub release v1.0.0](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/releases/tag/v1.0.0)
+> - **AI usage log:** [AI_Usage_Log.md](AI_Usage_Log.md)
+
 PropertyPulse is a Flutter + Firebase real estate marketplace for Android, built for CSC 4360 Project 2 (undergraduate track). Sellers post listings with photos. Buyers search, save, and compare listings, book a viewing time, and message the seller. On any listing, buyers can rank similar homes with an explainable comparable-property score.
 
 ## Audience
@@ -221,6 +227,10 @@ The repo contains **no accounts or passwords**. The live project already has two
 4. The comparable ranking's quality score always uses the built-in synthetic set, so it works without any of the data above.
 
 Use only invented names, addresses, and photos you have rights to.
+
+## Presentation
+
+The final demo slide deck is [PropertyPulse_Final_Demo.pptx](PropertyPulse_Final_Demo.pptx), in the repository root.
 
 ## APK
 
