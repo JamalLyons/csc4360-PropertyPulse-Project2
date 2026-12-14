@@ -278,19 +278,19 @@ Install on a device:
 | arahman-25 | [@arahman-25](https://github.com/arahman-25) | Frontend/UI |
 
 > [!NOTE]
-> The "Opened by" and "Merged by" columns come from GitHub and only show who pressed the buttons, not who designed, built, or tested the feature. TODO: fill in "Built by" for each feature.
+> The "Opened by" and "Merged by" columns come from GitHub and only show who pressed the buttons, not who designed, built, or tested the feature. Each member built one layer of every feature: Jamal Lyons the backend (Firebase services, repositories, rules, Cloud Functions) and arahman-25 the UI (screens, theme, navigation).
 
-| Feature | PR | Merge commit | Opened by | Merged by | Built by (TODO) |
+| Feature | PR | Merge commit | Opened by | Merged by | Built by |
 |---|---|---|---|---|---|
-| Week 1: auth, profiles, theme, rules | [#1](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/1) | `f607681` | JamalLyons | arahman-25 | TODO |
-| Listings, photo upload, multi-filter search | [#3](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/3) | `c56e86c` | JamalLyons | JamalLyons | TODO |
-| Atomic viewing slots | [#4](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/4) | `e479aa4` | JamalLyons | JamalLyons | TODO |
-| Comparable-property ranking | [#5](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/5) | `55131c3` | JamalLyons | JamalLyons | TODO |
-| Saved & Compare | [#6](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/6) | `c9c6e08` | JamalLyons | JamalLyons | TODO |
-| Messaging | [#7](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/7) | `bc9ab8f` | JamalLyons | arahman-25 | TODO |
-| Analytics, Crashlytics, Remote Config | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) | `cd1a25b` | JamalLyons | JamalLyons | TODO |
-| FCM push and Cloud Functions | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) | `2920335` | JamalLyons | JamalLyons | TODO |
-| Release prep (this README, APK) | release-prep PR | — | JamalLyons | — | TODO |
+| Week 1: auth, profiles, theme, rules | [#1](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/1) | `f607681` | JamalLyons | arahman-25 | Jamal Lyons (backend), arahman-25 (UI) |
+| Listings, photo upload, multi-filter search | [#3](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/3) | `c56e86c` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| Atomic viewing slots | [#4](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/4) | `e479aa4` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| Comparable-property ranking | [#5](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/5) | `55131c3` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| Saved & Compare | [#6](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/6) | `c9c6e08` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| Messaging | [#7](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/7) | `bc9ab8f` | JamalLyons | arahman-25 | Jamal Lyons (backend), arahman-25 (UI) |
+| Analytics, Crashlytics, Remote Config | [#8](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/8) | `cd1a25b` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| FCM push and Cloud Functions | [#9](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/9) | `2920335` | JamalLyons | JamalLyons | Jamal Lyons (backend), arahman-25 (UI) |
+| Release prep (this README, APK) | [#11](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/11), [#14](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/pull/14) | `21e0505`, `02f22bf` | JamalLyons | JamalLyons | Jamal Lyons |
 
 AI assistance for each PR is disclosed in [AI_Usage_Log.md](AI_Usage_Log.md).
 
