@@ -349,7 +349,11 @@ service cloud.firestore {
     }
 
     match /viewingSlots/{slotId} {
+      // A free slot (no document) is readable so the booking transaction can
+      // check it. A taken slot stays private to its buyer and seller; anyone
+      // else is denied, and the app treats that denial as "already booked".
       allow read: if isSignedIn() && (
+        resource == null ||
         resource.data.buyerId == request.auth.uid ||
         resource.data.sellerId == request.auth.uid
       );
