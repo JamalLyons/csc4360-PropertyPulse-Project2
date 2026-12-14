@@ -222,6 +222,10 @@ The repo contains **no accounts or passwords**. The live project already has two
 
 Use only invented names, addresses, and photos you have rights to.
 
+## Presentation
+
+The final demo slide deck is [docs/PropertyPulse_Final_Demo.pptx](docs/PropertyPulse_Final_Demo.pptx).
+
 ## APK
 
 - **Download:** the `app-release.apk` asset on the repository's [GitHub release](https://github.com/JamalLyons/csc4360-PropertyPulse-Project2/releases) (v1.0.0).
